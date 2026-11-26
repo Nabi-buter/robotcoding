@@ -1,0 +1,117 @@
+// 실행기 클라이언트: JavaScript는 브라우저 Worker, Python/Java/C++는 서버의 일회성 실행 환경
+import { buildSource } from './languages.js';
+import { buildWorkerSource } from './js-runtime.js';
+
+export const BROWSER_LIMITS = { maxCommands: 500, maxOutput: 64_000, wallMs: 4_000 };
+
+let healthCache = null;
+let healthAt = 0;
+
+/** 서버 실행기 준비 상태 */
+export async function getHealth(force = false) {
+  if (!force && healthCache && Date.now() - healthAt < 15_000) return healthCache;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 4000);
+    const res = await fetch('/api/health', { signal: ctrl.signal, cache: 'no-store' });
+    clearTimeout(t);
+    if (!res.ok) throw new Error(String(res.status));
+    healthCache = { reachable: true, ...(await res.json()) };
+  } catch (e) {
+    healthCache = { reachable: false, error: String(e && e.message || e) };
+  }
+  healthAt = Date.now();
+  return healthCache;
+}
+
+export function browserRunnerStatus() {
+  const ok = typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined';
+  return ok
+    ? { ready: true, version: '브라우저 JavaScript', detail: '이 브라우저의 Web Worker에서 격리해 실행해요' }
+    : { ready: false, detail: '이 브라우저는 Web Worker를 지원하지 않아요. 최신 Chrome, Edge, Firefox, Safari를 사용하세요.' };
+}
+
+/** 언어별 실행기 상태를 한 형식으로 */
+export async function runnerStatus(lang) {
+  if (lang === 'javascript') return browserRunnerStatus();
+  const h = await getHealth();
+  if (!h.reachable) return { ready: false, detail: '서버 실행기에 연결할 수 없어요. 선생님께 `npm start`로 서버를 켰는지 확인해 달라고 하세요.' };
+  const s = h.runners && h.runners[lang];
+  if (!s) return { ready: false, detail: '서버가 이 언어를 지원하지 않아요.' };
+  return s;
+}
+
+function token() {
+  const a = new Uint8Array(8);
+  crypto.getRandomValues(a);
+  return [...a].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function runWorkerCase(code, payload, tok, signal) {
+  return new Promise((resolve) => {
+    const studentUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    const src = buildWorkerSource(code, payload, tok, BROWSER_LIMITS, studentUrl);
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    const worker = new Worker(url);
+    const started = performance.now();
+    let settled = false;
+    const done = (r) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      worker.terminate();
+      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(studentUrl);
+      signal && signal.removeEventListener('abort', onAbort);
+      resolve({ stdout: '', stderr: '', exitCode: null, timedOut: false, outputLimited: false, stopped: false, ...r, ms: Math.round(performance.now() - started) });
+    };
+    const timer = setTimeout(() => done({ timedOut: true }), BROWSER_LIMITS.wallMs);
+    const onAbort = () => done({ stopped: true });
+    if (signal) { if (signal.aborted) onAbort(); else signal.addEventListener('abort', onAbort); }
+    worker.onmessage = (e) => done(e.data);
+    // 워커가 예상치 못하게 실패한 경우 (프렐류드는 항상 올바르므로 드묾)
+    worker.onerror = (e) => {
+      e.preventDefault();
+      const msg = String(e.message || '').replace(/^Uncaught\s+/, '');
+      const kind = (msg.match(/^(\w*Error)/) || [])[1] || 'Error';
+      done({ stderr: `\x1eERR:${tok}:${kind}\t0\t${msg.replace(/^\w*Error:\s*/, '')}\n`, exitCode: 1 });
+    };
+  });
+}
+
+/**
+ * 학생 코드를 실행한다.
+ * @returns {Promise<{status:'ok'|'system'|'stopped', token, offset, compile, cases, error?}>}
+ */
+export async function runProgram({ lang, scope, code, cases, signal }) {
+  const { source, offset } = buildSource(lang, scope, code);
+  if (lang === 'javascript') {
+    const st = browserRunnerStatus();
+    if (!st.ready) return { status: 'system', error: st.detail, offset };
+    const tok = token();
+    const results = [];
+    for (const c of cases) {
+      const r = await runWorkerCase(code, { world: c.world, inputs: c.inputs }, tok, signal);
+      results.push(r);
+      if (r.stopped) return { status: 'stopped', token: tok, offset: 0, compile: { ok: true }, cases: results };
+    }
+    return { status: 'ok', token: tok, offset: 0, compile: { ok: true, stderr: '' }, cases: results };
+  }
+  try {
+    const res = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // 실행 요청에는 소스와 미션 입력(지도, 데이터)만 담는다.
+      body: JSON.stringify({ language: lang, source, cases: cases.map((c) => ({ world: c.world ? { grid: c.world.grid, robot: c.world.robot } : null, inputs: c.inputs || {} })) }),
+      signal,
+    });
+    let body = null;
+    try { body = await res.json(); } catch { body = null; }
+    if (!res.ok || !body) return { status: 'system', error: (body && body.error) || `서버 실행기 응답 오류 (${res.status})`, offset };
+    if (body.stopped) return { status: 'stopped', offset };
+    return { status: 'ok', token: body.token, offset, compile: body.compile, cases: body.cases };
+  } catch (e) {
+    if (signal && signal.aborted) return { status: 'stopped', offset };
+    return { status: 'system', error: '서버 실행기에 연결할 수 없어요. 네트워크나 서버 상태를 확인해 주세요.', offset };
+  }
+}

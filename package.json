@@ -1,0 +1,13 @@
+{
+  "name": "robot-explorers",
+  "version": "1.0.0",
+  "description": "로봇 탐험대 – 실제 프로그래밍 언어로 탐사 로봇을 조종하는 한국어 코딩 학습 웹앱",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node tests/content.test.js",
+    "test:e2e": "node tests/e2e.test.js"
+  },
+  "engines": { "node": ">=18" }
+}

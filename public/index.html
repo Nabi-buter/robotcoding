@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>로봇 탐험대</title>
+  <meta name="description" content="실제 프로그래밍 언어로 탐사 로봇을 조종하며 배우는 한국어 코딩 학습">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='16' width='44' height='36' rx='10' fill='%232f6fed'/%3E%3Ccircle cx='25' cy='33' r='5' fill='white'/%3E%3Ccircle cx='39' cy='33' r='5' fill='white'/%3E%3Crect x='30' y='6' width='4' height='10' fill='%232f6fed'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip" href="#main">본문으로 건너뛰기</a>
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="로봇 탐험대 처음 화면">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="16" width="44" height="36" rx="10" class="brand-body"/><circle cx="25" cy="33" r="5" fill="#fff"/><circle cx="39" cy="33" r="5" fill="#fff"/><rect x="30" y="6" width="4" height="10" class="brand-body"/><circle cx="32" cy="6" r="4" class="brand-tip"/></svg>
+      <span>로봇 탐험대</span>
+    </a>
+    <nav class="topnav" aria-label="주요 화면">
+      <a href="#/" data-nav="home">언어 선택</a>
+      <a href="#/map" data-nav="map" id="nav-map">탐험 지도</a>
+      <a href="#/desk" data-nav="desk">내 책상</a>
+    </nav>
+    <div class="savebadge" id="savebadge" role="status" aria-live="polite">
+      <span class="savebadge-icon" aria-hidden="true">💾</span>
+      <span>이 브라우저에 저장돼요</span>
+      <span class="savebadge-time" id="savebadge-time"></span>
+    </div>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <noscript><p class="noscript">로봇 탐험대는 JavaScript가 켜져 있어야 동작해요.</p></noscript>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
