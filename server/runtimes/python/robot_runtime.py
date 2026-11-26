@@ -5,8 +5,8 @@ import os
 import sys
 import traceback
 
-TOKEN = os.environ.get("ROBOT_TOKEN", "")
-MAX_COMMANDS = int(os.environ.get("ROBOT_MAX_COMMANDS", "500"))
+TOKEN = ""
+MAX_COMMANDS = 500
 DIRS = ["E", "S", "W", "N"]
 DELTA = {"E": (1, 0), "S": (0, 1), "W": (-1, 0), "N": (0, -1)}
 
@@ -66,6 +66,10 @@ def _load_input(path):
     return world, data
 
 
+class _CommandLimit(BaseException):
+    """로봇 명령 수 제한 (브라우저 Python에서도 동작하도록 os._exit 대신 예외로 멈춘다)"""
+
+
 class Robot:
     """게임이 제공하는 탐사 로봇 조종 기능"""
 
@@ -76,10 +80,9 @@ class Robot:
     def _tick(self):
         self._count += 1
         if self._count > MAX_COMMANDS:
-            _emit("limit")
-            _report_error("CommandLimit", 0, "로봇 명령이 %d번을 넘었어요." % MAX_COMMANDS)
-            sys.stdout.flush()
-            os._exit(3)
+            if self._count == MAX_COMMANDS + 1:
+                _emit("limit")
+            raise _CommandLimit()
 
     def _front(self):
         w = self._w
@@ -149,6 +152,9 @@ class Mission:
 
 
 def main():
+    global TOKEN, MAX_COMMANDS
+    TOKEN = os.environ.get("ROBOT_TOKEN", "")
+    MAX_COMMANDS = int(os.environ.get("ROBOT_MAX_COMMANDS", "500"))
     source_path = sys.argv[1]
     world, data = _load_input(os.environ["ROBOT_INPUT"])
     if world is None:
@@ -166,6 +172,10 @@ def main():
         exec(code, env)
     except SystemExit:
         pass
+    except _CommandLimit:
+        _report_error("CommandLimit", 0, "로봇 명령이 %d번을 넘었어요." % MAX_COMMANDS)
+        sys.stdout.flush()
+        sys.exit(3)
     except BaseException as e:  # noqa: BLE001 - 학생 코드 오류를 모두 보고
         line = 0
         for frame in traceback.extract_tb(e.__traceback__):

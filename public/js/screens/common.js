@@ -11,7 +11,7 @@ export function runnerLine(lang) {
     line.replaceChildren(
       h('span', { class: `runner-dot ${st.ready ? 'ok' : 'bad'}` }),
       h('span', {}, st.ready
-        ? `${LANGS[lang].name} 실행기 준비됨 · ${st.version || ''}${LANGS[lang].runner === 'browser' ? ' (브라우저에서 격리 실행)' : ' (서버 일회성 실행 환경)'}`
+        ? `${LANGS[lang].name} 실행기 준비됨 · ${st.version || ''}${LANGS[lang].runner === 'browser' || st.browser ? ' (브라우저에서 격리 실행)' : ' (서버 일회성 실행 환경)'}`
         : `${LANGS[lang].name} 실행기 준비 안 됨 · ${st.detail}`),
     );
     line.dataset.ready = st.ready ? '1' : '0';

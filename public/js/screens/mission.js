@@ -284,7 +284,7 @@ export function renderMission(main, { lang, id, mode = 'main' }) {
     const hintsUsed = hintsShown(lang, id, mode);
     let out;
     try {
-      out = await runProgram({ lang, scope: rm.scope, code, cases: rm.cases, signal: controller.signal });
+      out = await runProgram({ lang, scope: rm.scope, code, cases: rm.cases, signal: controller.signal, onStatus: (t) => { if (myRun === runSeq) runStatus.replaceChildren(h('span', { class: 'spinner', 'aria-hidden': 'true' }), t); } });
     } catch (e) {
       out = { status: 'system', error: String(e && e.message || e) };
     }

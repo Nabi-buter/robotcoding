@@ -7,7 +7,13 @@
   "scripts": {
     "start": "node server/index.js",
     "test": "node tests/content.test.js",
-    "test:e2e": "node tests/e2e.test.js"
+    "test:e2e": "node tests/e2e.test.js",
+    "build:static": "node scripts/build-static.mjs"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "pyodide": "0.26.4"
+  }
 }

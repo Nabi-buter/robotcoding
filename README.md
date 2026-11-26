@@ -10,9 +10,10 @@
 ## 실행 방법
 
 필요한 것: Node.js 18 이상. 서버 실행 언어별로 `python3`(3.8+), JDK 17+(`javac`, `java`), `g++`(C++17).
-외부 npm 패키지는 쓰지 않습니다.
+npm 패키지는 브라우저 Python용 `pyodide` 하나뿐이며 선택 사항입니다(없으면 Python은 서버로만 실행).
 
 ```bash
+npm install
 npm start
 ```
 
@@ -32,6 +33,29 @@ npm run test:e2e
 ```
 
 Playwright(Chromium)로 명세의 완료 확인 항목을 실제 화면에서 검증합니다. 서버를 자동으로 띄웁니다 (`BASE_URL`을 주면 이미 켜진 서버 사용).
+
+## 웹 배포 (GitHub Pages)
+
+저장소에 푸시하면 `.github/workflows/pages.yml`이 ① 4개 언어 콘텐츠 검증(`npm test`) ② 정적 사이트 생성(`npm run build:static` → `_site/`) ③ GitHub Pages 배포를 차례로 실행합니다.
+
+- 주소: `https://nabi-buter.github.io/robotcoding/`
+- 처음 한 번: 저장소 **Settings → Pages → Build and deployment → Source** 를 **GitHub Actions** 로 두어야 배포 단계가 동작합니다.
+
+GitHub Pages는 정적 웹이라 서버 프로그램을 실행할 수 없습니다. 그래서 배포판에서는
+
+| 언어 | GitHub Pages에서 |
+|---|---|
+| JavaScript | 브라우저 Web Worker에서 실행 |
+| Python | 브라우저에서 **Pyodide**(WebAssembly로 만든 실제 CPython 3.12)로 실행. 서버와 같은 `robot_runtime.py`를 쓰며, 처음 실행 때 약 14MB를 한 번 내려받습니다. 파일은 사이트에 함께 올라가 외부 CDN이 필요 없습니다 |
+| Java, C++ | 컴파일 서버가 필요합니다. 연결되지 않으면 화면에 그 이유와 필요한 설정을 표시하고 실행 버튼을 막습니다 |
+
+Java·C++까지 실행하려면 실행 서버를 따로 운영하고 연결합니다.
+
+1. 학교 서버(컨테이너 권장)에서 `ALLOWED_ORIGINS=https://nabi-buter.github.io npm start` (HTTPS 주소로 공개)
+2. 저장소 **Settings → Secrets and variables → Actions → Variables** 에 `RUNNER_API_URL` = 실행 서버 주소 (예: `https://runner.example.school/`)
+3. 워크플로를 다시 실행하면 배포판이 그 서버로 Java·C++(와 Python)을 보냅니다.
+
+로컬에서 배포판 확인: `npm install && npm run build:static` 후 `_site` 폴더를 아무 정적 서버로 엽니다.
 
 ## 구조
 

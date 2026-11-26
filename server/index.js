@@ -8,6 +8,13 @@ import { prepare, runJob, status } from './sandbox.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.resolve(here, '..', 'public');
+// 정적 웹 배포와 같은 경로로 제공하는 추가 파일
+const EXTRA = [
+  { prefix: '/vendor/pyodide/', dir: path.resolve(here, '..', 'node_modules', 'pyodide') },
+  { prefix: '/runtimes/python/', dir: path.resolve(here, 'runtimes', 'python') },
+];
+// 다른 주소(예: GitHub Pages)의 앱이 이 실행 서버를 쓰도록 허용할 출처. 예) ALLOWED_ORIGINS=https://nabi-buter.github.io
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map((x) => x.trim()).filter(Boolean);
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -17,6 +24,11 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.zip': 'application/zip',
+  '.py': 'text/plain; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
 };
 
 function sendJson(res, code, body) {
@@ -76,8 +88,12 @@ async function handleRun(req, res) {
 function serveStatic(req, res) {
   let urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (urlPath === '/') urlPath = '/index.html';
-  const file = path.resolve(PUBLIC, '.' + urlPath);
-  if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); res.end(); return; }
+  let root = PUBLIC;
+  for (const e of EXTRA) {
+    if (urlPath.startsWith(e.prefix)) { root = e.dir; urlPath = '/' + urlPath.slice(e.prefix.length); break; }
+  }
+  const file = path.resolve(root, '.' + urlPath);
+  if (!file.startsWith(root + path.sep)) { res.writeHead(403); res.end(); return; }
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('찾을 수 없어요'); return; }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
@@ -87,7 +103,22 @@ function serveStatic(req, res) {
 
 prepare();
 
+function applyCors(req, res) {
+  const origin = req.headers.origin;
+  if (!origin || !(ALLOWED_ORIGINS.includes('*') || ALLOWED_ORIGINS.includes(origin))) return false;
+  res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGINS.includes('*') ? '*' : origin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Max-Age', '600');
+  return true;
+}
+
 const server = http.createServer((req, res) => {
+  if (req.url.startsWith('/api/')) {
+    const ok = applyCors(req, res);
+    if (req.method === 'OPTIONS') { res.writeHead(ok ? 204 : 403); res.end(); return; }
+  }
   if (req.url === '/api/health' && req.method === 'GET') {
     return sendJson(res, 200, { ok: true, runners: { python: status.python, java: status.java, cpp: status.cpp }, sandbox: status.sandbox, limits: { runWallMs: LIMITS.runWallMs, maxOutputBytes: LIMITS.maxOutputBytes, maxRobotCommands: LIMITS.maxRobotCommands } });
   }
@@ -104,4 +135,6 @@ server.listen(SERVER.port, SERVER.host, () => {
   }
   console.log(`  격리: 권한 낮추기 ${status.sandbox.privilegeDrop ? '사용' : '미사용'}, 네트워크 차단 ${status.sandbox.network ? '사용' : '미사용'}`);
   for (const n of status.sandbox.notes) console.log(`  참고: ${n}`);
+  if (ALLOWED_ORIGINS.length) console.log(`  다른 출처 허용(CORS): ${ALLOWED_ORIGINS.join(', ')}`);
+  if (!fs.existsSync(EXTRA[0].dir)) console.log('  참고: 브라우저 Python(Pyodide) 파일이 없어요. 서버 Python만 써요. (npm install 로 받을 수 있어요)');
 });

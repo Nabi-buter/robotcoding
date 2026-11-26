@@ -1,8 +1,21 @@
-// 실행기 클라이언트: JavaScript는 브라우저 Worker, Python/Java/C++는 서버의 일회성 실행 환경
+// 실행기 클라이언트
+//  - JavaScript: 브라우저 Web Worker
+//  - Python: 서버 실행기가 있으면 서버, 없으면 브라우저 Pyodide(WebAssembly CPython)
+//  - Java, C++: 서버의 일회성 실행 환경 (정적 호스팅에서는 실행 서버 주소가 필요)
 import { buildSource } from './languages.js';
 import { buildWorkerSource } from './js-runtime.js';
+import { encodeInput } from './input-format.js';
 
 export const BROWSER_LIMITS = { maxCommands: 500, maxOutput: 64_000, wallMs: 4_000 };
+
+// 배포 설정 (config.js가 window.ROBOT_CONFIG를 정한다)
+const CFG = Object.assign({ apiBase: '', hosting: 'server' }, (typeof window !== 'undefined' && window.ROBOT_CONFIG) || {});
+export const HOSTING = CFG.hosting;
+const API_BASE = CFG.apiBase ? String(CFG.apiBase).replace(/\/*$/, '/') : '';
+const apiUrl = (path) => (API_BASE ? new URL(path, API_BASE).href : new URL(path, document.baseURI).href);
+const PYODIDE_URL = new URL('vendor/pyodide/', document.baseURI).href;
+const PY_RUNTIME_URL = new URL('runtimes/python/robot_runtime.py', document.baseURI).href;
+const NO_SERVER = CFG.hosting === 'static' && !API_BASE;
 
 let healthCache = null;
 let healthAt = 0;
@@ -10,10 +23,11 @@ let healthAt = 0;
 /** 서버 실행기 준비 상태 */
 export async function getHealth(force = false) {
   if (!force && healthCache && Date.now() - healthAt < 15_000) return healthCache;
+  if (NO_SERVER) { healthCache = { reachable: false, staticOnly: true }; healthAt = Date.now(); return healthCache; }
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 4000);
-    const res = await fetch('/api/health', { signal: ctrl.signal, cache: 'no-store' });
+    const res = await fetch(apiUrl('api/health'), { signal: ctrl.signal, cache: 'no-store' });
     clearTimeout(t);
     if (!res.ok) throw new Error(String(res.status));
     healthCache = { reachable: true, ...(await res.json()) };
@@ -31,14 +45,96 @@ export function browserRunnerStatus() {
     : { ready: false, detail: '이 브라우저는 Web Worker를 지원하지 않아요. 최신 Chrome, Edge, Firefox, Safari를 사용하세요.' };
 }
 
+let pyBrowserCheck = null;
+/** 브라우저 Python(Pyodide) 파일이 배포돼 있는지 */
+function browserPythonAvailable() {
+  if (!pyBrowserCheck) {
+    pyBrowserCheck = fetch(`${PYODIDE_URL}pyodide.js`, { method: 'HEAD', cache: 'no-store' })
+      .then((r) => r.ok && typeof WebAssembly === 'object' && typeof Worker !== 'undefined')
+      .catch(() => false);
+  }
+  return pyBrowserCheck;
+}
+
+/** Python을 어디서 실행할지: 서버 실행기가 준비돼 있으면 서버, 아니면 브라우저 */
+async function pythonMode() {
+  const h = await getHealth();
+  if (h.reachable && h.runners && h.runners.python && h.runners.python.ready) return 'server';
+  return (await browserPythonAvailable()) ? 'browser' : 'none';
+}
+
+function serverMissingDetail(lang) {
+  const name = lang === 'cpp' ? 'C++' : lang === 'java' ? 'Java' : 'Python';
+  if (NO_SERVER) return `이 사이트는 정적 웹(GitHub Pages)이라 ${name} 컴파일·실행 서버가 없어요. 선생님이 실행 서버(npm start)를 따로 운영하고 배포 설정 RUNNER_API_URL에 주소를 넣으면 실행돼요. (Python·JavaScript는 지금 바로 실행돼요)`;
+  return '서버 실행기에 연결할 수 없어요. 선생님께 `npm start`로 서버를 켰는지 확인해 달라고 하세요.';
+}
+
 /** 언어별 실행기 상태를 한 형식으로 */
 export async function runnerStatus(lang) {
   if (lang === 'javascript') return browserRunnerStatus();
+  if (lang === 'python') {
+    const mode = await pythonMode();
+    if (mode === 'browser') return { ready: true, browser: true, version: `Python ${pyVersion || '3.12'} (Pyodide)`, detail: '브라우저에서 WebAssembly Python으로 실행해요. 처음 실행할 때 한 번 약 14MB를 내려받아요.' };
+    if (mode === 'none') return { ready: false, detail: `${serverMissingDetail('python')} 브라우저 Python 파일(vendor/pyodide)도 찾지 못했어요.` };
+  }
   const h = await getHealth();
-  if (!h.reachable) return { ready: false, detail: '서버 실행기에 연결할 수 없어요. 선생님께 `npm start`로 서버를 켰는지 확인해 달라고 하세요.' };
+  if (!h.reachable) return { ready: false, detail: serverMissingDetail(lang) };
   const s = h.runners && h.runners[lang];
   if (!s) return { ready: false, detail: '서버가 이 언어를 지원하지 않아요.' };
   return s;
+}
+
+// ---- 브라우저 Python (Pyodide 워커) ----
+let pyWorker = null;
+let pyReady = null;
+let pyVersion = null;
+
+function resetPyWorker() {
+  if (pyWorker) pyWorker.terminate();
+  pyWorker = null;
+  pyReady = null;
+}
+
+function ensurePyWorker(onStatus) {
+  if (pyReady) return pyReady;
+  pyReady = (async () => {
+    onStatus && onStatus('Python 실행기를 준비하는 중… (처음 한 번 약 14MB를 내려받아요)');
+    const runtimeSource = await (await fetch(PY_RUNTIME_URL, { cache: 'no-store' })).text();
+    const w = new Worker(new URL('./py-worker.js', import.meta.url));
+    pyWorker = w;
+    const ready = await new Promise((resolve) => {
+      w.onmessage = (e) => resolve(e.data);
+      w.onerror = (e) => { e.preventDefault(); resolve({ type: 'init-error', error: e.message }); };
+      w.postMessage({ type: 'init', indexURL: PYODIDE_URL, runtimeSource });
+    });
+    if (ready.type !== 'ready') throw new Error(ready.error || 'Python 실행기를 준비하지 못했어요.');
+    pyVersion = ready.version;
+    return w;
+  })();
+  pyReady.catch(() => resetPyWorker());
+  return pyReady;
+}
+
+async function runPyBrowserCase(code, c, tok, signal) {
+  const w = await ensurePyWorker();
+  return new Promise((resolve) => {
+    const started = performance.now();
+    let settled = false;
+    const done = (r, kill) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal && signal.removeEventListener('abort', onAbort);
+      if (kill) resetPyWorker(); // 끝나지 않는 코드는 워커째 종료하고 다음 실행 때 다시 준비한다
+      resolve({ stdout: '', stderr: '', exitCode: null, timedOut: false, outputLimited: false, stopped: false, ...r, ms: Math.round(performance.now() - started) });
+    };
+    const timer = setTimeout(() => done({ timedOut: true }, true), BROWSER_LIMITS.wallMs);
+    const onAbort = () => done({ stopped: true }, true);
+    if (signal) { if (signal.aborted) { onAbort(); return; } signal.addEventListener('abort', onAbort); }
+    w.onmessage = (e) => { if (e.data.type === 'result') done(e.data, Boolean(e.data.outputLimited)); };
+    w.onerror = (e) => { e.preventDefault(); done({ stderr: `\x1eERR:${tok}:Error\t0\t${e.message}\n`, exitCode: 1 }, true); };
+    w.postMessage({ type: 'run', code, input: encodeInput(c), token: tok, maxCommands: BROWSER_LIMITS.maxCommands, maxOutput: BROWSER_LIMITS.maxOutput });
+  });
 }
 
 function token() {
@@ -83,8 +179,26 @@ function runWorkerCase(code, payload, tok, signal) {
  * 학생 코드를 실행한다.
  * @returns {Promise<{status:'ok'|'system'|'stopped', token, offset, compile, cases, error?}>}
  */
-export async function runProgram({ lang, scope, code, cases, signal }) {
+export async function runProgram({ lang, scope, code, cases, signal, onStatus }) {
   const { source, offset } = buildSource(lang, scope, code);
+  if (lang === 'python' && (await pythonMode()) === 'browser') {
+    const tok = token();
+    try {
+      await ensurePyWorker(onStatus);
+    } catch (e) {
+      return { status: 'system', error: `브라우저 Python 실행기를 준비하지 못했어요: ${e.message}`, offset };
+    }
+    if (signal && signal.aborted) return { status: 'stopped', offset };
+    onStatus && onStatus('실행 중…');
+    const results = [];
+    for (const c of cases) {
+      const r = await runPyBrowserCase(code, { world: c.world, inputs: c.inputs }, tok, signal);
+      results.push(r);
+      if (r.stopped) return { status: 'stopped', offset };
+    }
+    return { status: 'ok', token: tok, offset: 0, compile: { ok: true, stderr: '' }, cases: results };
+  }
+  if (lang !== 'javascript' && NO_SERVER) return { status: 'system', error: serverMissingDetail(lang), offset, notReady: true };
   if (lang === 'javascript') {
     const st = browserRunnerStatus();
     if (!st.ready) return { status: 'system', error: st.detail, offset };
@@ -98,7 +212,7 @@ export async function runProgram({ lang, scope, code, cases, signal }) {
     return { status: 'ok', token: tok, offset: 0, compile: { ok: true, stderr: '' }, cases: results };
   }
   try {
-    const res = await fetch('/api/run', {
+    const res = await fetch(apiUrl('api/run'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // 실행 요청에는 소스와 미션 입력(지도, 데이터)만 담는다.

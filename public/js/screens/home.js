@@ -3,6 +3,7 @@ import { h, toast } from '../ui/dom.js';
 import { LANGS, LANG_ORDER } from '../core/languages.js';
 import { lang as langState, load, save, storageAvailable } from '../state/storage.js';
 import { runnerLine, progressOf, lastInfo, missionHref } from './common.js';
+import { HOSTING } from '../core/runner.js';
 import { UNITS } from '../content/index.js';
 import { ADAPT } from '../config.js';
 
@@ -14,6 +15,9 @@ export function renderHome(main) {
   );
   if (!storageAvailable()) {
     main.append(h('div', { class: 'notice warn', role: 'alert' }, '⚠️', h('span', {}, '이 브라우저는 저장소를 쓸 수 없어요(시크릿 창 등). 지금 공부한 내용은 창을 닫으면 사라져요.')));
+  }
+  if (HOSTING === 'static') {
+    main.append(h('div', { class: 'notice' }, 'ℹ️', h('span', {}, '이 사이트는 GitHub Pages(정적 웹)로 배포돼 있어요. ', h('strong', {}, 'JavaScript와 Python'), '은 이 브라우저 안에서 실제로 실행돼요. Java와 C++는 컴파일 서버가 연결돼야 실행할 수 있어요.')));
   }
   const grid = h('div', { class: 'lang-grid' });
   for (const id of LANG_ORDER) {
