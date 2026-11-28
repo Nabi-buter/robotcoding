@@ -51,14 +51,18 @@ const FRIENDLY = {
   cpp: [
     [/expected ';'/, '문장 끝에 세미콜론(;)이 필요해요.'],
     [/was not declared in this scope/, '이름을 찾을 수 없어요. 철자와 대소문자를 확인하고, 변수라면 먼저 타입과 함께 선언했는지 살펴보세요.'],
-    [/missing terminating " character/, '따옴표가 닫히지 않았어요.'],
-    [/expected '\}' at end of input/, '중괄호 } 가 부족해요.'],
-    [/no return statement|control reaches end of non-void/, '값을 돌려줘야 하는 함수인데 return 문이 없어요.'],
+    [/missing terminating/, '따옴표가 닫히지 않았어요.'],
+    [/expected '\}' at end of input|expected '\}'$/, '중괄호 } 가 부족해요.'],
+    [/no return statement|control reaches end of non-void|does not return a value/, '값을 돌려줘야 하는 함수인데 return 문이 없어요.'],
+    [/use of undeclared identifier '(.+?)'/, (m) => `'${m[1]}'라는 이름을 찾을 수 없어요. 철자와 대소문자를 확인하고, 변수라면 먼저 타입과 함께 선언했는지 살펴보세요.`],
+    [/libc\+\+ Hardening|out-of-bounds|out of bounds/, '목록(vector) 범위를 벗어난 위치를 읽으려 했어요. 인덱스는 0부터 size()-1까지예요.'],
     [/redeclaration of|conflicting declaration/, '같은 이름의 변수를 두 번 선언했어요.'],
     [/no match for 'operator/, '이 값들에는 그 연산자를 쓸 수 없어요. 값의 종류(타입)를 확인해 보세요.'],
     [/invalid conversion|cannot convert/, '값의 종류(타입)가 맞지 않아요.'],
     [/expected primary-expression|expected unqualified-id|expected '\)'/, 'C++ 문법에 맞지 않는 부분이 있어요. 괄호와 세미콜론을 확인해 보세요.'],
     [/__n < this->size\(\)|out_of_range/, '목록(vector) 범위를 벗어난 위치를 읽으려 했어요. 인덱스는 0부터 size()-1까지예요.'],
+    [/divide by zero/i, '0으로 나눌 수 없어요.'],
+    [/^unreachable$|memory access out of bounds/, '프로그램이 비정상 종료했어요. 목록(vector) 인덱스가 0부터 size()-1 범위 안인지, map에 없는 키를 쓰지 않았는지 확인해 보세요.'],
   ],
 };
 

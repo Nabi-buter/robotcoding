@@ -8,12 +8,15 @@
     "start": "node server/index.js",
     "test": "node tests/content.test.js",
     "test:e2e": "node tests/e2e.test.js",
-    "build:static": "node scripts/build-static.mjs"
+    "build:static": "node scripts/build-static.mjs",
+    "test:browser": "node tests/browser-runners.test.js java,cpp,python,javascript"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
+    "@live-codes/java-wasm": "0.1.0",
+    "@yowasp/clang": "22.0.0-git20695-13",
     "pyodide": "0.26.4"
   }
 }

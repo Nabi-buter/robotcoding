@@ -33,6 +33,12 @@ npm test
 npm run test:e2e
 ```
 
+```bash
+npm run build:static && npm run test:browser
+```
+
+정적 배포판을 GitHub Pages처럼 하위 경로로 띄우고, 모든 미션의 참고 풀이와 시작 코드를 **브라우저 안의** Java·C++·Python·JavaScript 실행기로 돌립니다. 문법 오류 줄 표시, 실행 오류 안내, 무한 반복 시간 제한도 확인합니다(실제 Chrome과 같은 전체 Chromium 사용).
+
 Playwright(Chromium)로 명세의 완료 확인 항목을 실제 화면에서 검증합니다. 서버를 자동으로 띄웁니다 (`BASE_URL`을 주면 이미 켜진 서버 사용).
 
 ## 웹 배포 (GitHub Pages)
@@ -42,19 +48,25 @@ Playwright(Chromium)로 명세의 완료 확인 항목을 실제 화면에서 �
 - 주소: `https://nabi-buter.github.io/robotcoding/`
 - 처음 한 번: 저장소 **Settings → Pages → Build and deployment → Source** 를 **GitHub Actions** 로 두어야 배포 단계가 동작합니다.
 
-GitHub Pages는 정적 웹이라 서버 프로그램을 실행할 수 없습니다. 그래서 배포판에서는
+GitHub Pages는 정적 웹이라 서버 프로그램을 실행할 수 없습니다. 그래서 배포판에서는 **네 언어 모두 브라우저 안의 진짜 컴파일러·실행기**로 실행합니다. 컴파일러 파일은 사이트에 함께 올라가 외부 CDN이 필요 없고, 모두 Web Worker 안에서 돌아 앱 화면과 분리되며, 멈춤·시간 초과 때는 워커를 통째로 종료합니다.
 
-| 언어 | GitHub Pages에서 |
-|---|---|
-| JavaScript | 브라우저 Web Worker에서 실행 |
-| Python | 브라우저에서 **Pyodide**(WebAssembly로 만든 실제 CPython 3.12)로 실행. 서버와 같은 `robot_runtime.py`를 쓰며, 처음 실행 때 약 14MB를 한 번 내려받습니다. 파일은 사이트에 함께 올라가 외부 CDN이 필요 없습니다 |
-| Java, C++ | 컴파일 서버가 필요합니다. 연결되지 않으면 화면에 그 이유와 필요한 설정을 표시하고 실행 버튼을 막습니다 |
+| 언어 | 브라우저 실행기 | 처음 한 번 내려받기 | 실행 시간(준비 후) |
+|---|---|---|---|
+| JavaScript | Web Worker | 없음 | 즉시 |
+| Python | Pyodide: WebAssembly CPython 3.12, 서버와 같은 `robot_runtime.py` | 약 14MB | 1초 미만 |
+| Java | OpenJDK 25 `javac` + TeaVM → WebAssembly(GC) ([@live-codes/java-wasm](https://github.com/live-codes/java)) | 약 8MB | 약 1.5초 |
+| C++ | Clang/LLD 22 → WebAssembly, libc++ ([@yowasp/clang](https://github.com/YoWASP/clang)), 최소 WASI | 약 27MB (gzip) | 약 2초 |
 
-Java·C++까지 실행하려면 실행 서버를 따로 운영하고 연결합니다.
+- Java·C++ 미션을 열면 그 순간 컴파일러를 미리 내려받아 준비합니다(C++는 처음 10초쯤). 이후에는 브라우저 캐시에서 불러옵니다.
+- 요구 브라우저: Java는 WebAssembly GC가 필요해 Chrome·Edge 119+, Firefox 120+, Safari 18.2+. 지원하지 않으면 이유를 화면에 표시합니다.
+- 브라우저 실행기의 차이: C++는 예외 없이(`-fno-exceptions`) 컴파일되어 `try/throw`를 쓸 수 없고, 범위 밖 인덱스는 비정상 종료로 안내합니다. Java의 null 참조·배열 범위 오류는 WebAssembly 트랩이라 `try/catch`로 잡을 수 없고(오류 안내는 됨) 출력 폭주는 시간 제한(12초)으로 멈춥니다. 커리큘럼의 모든 미션은 네 언어 브라우저 실행기에서 검증됩니다(`npm run test:browser`).
+- 함께 배포하는 컴파일러의 라이선스와 원본 소스 위치는 사이트의 `vendor/NOTICE.md`에 있습니다.
+
+학교 서버로 실행하고 싶다면(브라우저가 오래됐거나 내려받기를 줄이고 싶을 때):
 
 1. 학교 서버(컨테이너 권장)에서 `ALLOWED_ORIGINS=https://nabi-buter.github.io npm start` (HTTPS 주소로 공개)
-2. 저장소 **Settings → Secrets and variables → Actions → Variables** 에 `RUNNER_API_URL` = 실행 서버 주소 (예: `https://runner.example.school/`)
-3. 워크플로를 다시 실행하면 배포판이 그 서버로 Java·C++(와 Python)을 보냅니다.
+2. 저장소 **Settings → Secrets and variables → Actions → Variables** 에 `RUNNER_API_URL` = 실행 서버 주소
+3. 워크플로를 다시 실행하면 배포판이 Python·Java·C++을 그 서버로 보냅니다. 서버의 어떤 언어가 준비되지 않았으면 그 언어만 브라우저 실행기로 돌아갑니다.
 
 로컬에서 배포판 확인: `npm install && npm run build:static` 후 `_site` 폴더를 아무 정적 서버로 엽니다.
 

@@ -3,7 +3,7 @@ import { h, append, clear, richText, toast, fmtTime } from '../ui/dom.js';
 import { createEditor } from '../ui/editor.js';
 import { createMap } from '../ui/mapview.js';
 import { LANGS, buildSource, wrapperFor } from '../core/languages.js';
-import { runProgram, runnerStatus } from '../core/runner.js';
+import { runProgram, runnerStatus, preloadRunner } from '../core/runner.js';
 import { interpretCase, parseCompileError } from '../core/interpret.js';
 import { grade } from '../core/grading.js';
 import { placeName } from '../core/world.js';
@@ -495,6 +495,10 @@ export function renderMission(main, { lang, id, mode = 'main' }) {
   renderHints();
   selectCase(0);
   renderTabs(null);
+  // 브라우저 컴파일러(Java·C++)는 미션을 여는 순간 미리 준비한다
+  preloadRunner(lang, (t) => { if (!running && !destroyed) runStatus.textContent = t; }).then((ok) => {
+    if (ok && !running && !destroyed) runStatus.textContent = `${meta.name} 컴파일러 준비 완료`;
+  });
   runnerStatus(lang).then((st) => {
     if (destroyed) return;
     if (!st.ready) {

@@ -1,10 +1,11 @@
 // 실행기 클라이언트
 //  - JavaScript: 브라우저 Web Worker
 //  - Python: 서버 실행기가 있으면 서버, 없으면 브라우저 Pyodide(WebAssembly CPython)
-//  - Java, C++: 서버의 일회성 실행 환경 (정적 호스팅에서는 실행 서버 주소가 필요)
+//  - Java, C++: 서버 실행기가 있으면 서버, 없으면 브라우저 컴파일러(javac+TeaVM, Clang → WebAssembly)
 import { buildSource } from './languages.js';
 import { buildWorkerSource } from './js-runtime.js';
 import { encodeInput } from './input-format.js';
+import { browserCompilerStatus, runJavaInBrowser, runCppInBrowser, preloadBrowserCompiler } from './browser-compilers.js';
 
 export const BROWSER_LIMITS = { maxCommands: 500, maxOutput: 64_000, wallMs: 4_000 };
 
@@ -56,32 +57,39 @@ function browserPythonAvailable() {
   return pyBrowserCheck;
 }
 
-/** Python을 어디서 실행할지: 서버 실행기가 준비돼 있으면 서버, 아니면 브라우저 */
-async function pythonMode() {
+/** Python·Java·C++을 어디서 실행할지: 서버 실행기가 준비돼 있으면 서버, 아니면 브라우저 컴파일러 */
+async function langMode(lang) {
   const h = await getHealth();
-  if (h.reachable && h.runners && h.runners.python && h.runners.python.ready) return 'server';
-  return (await browserPythonAvailable()) ? 'browser' : 'none';
+  if (h.reachable && h.runners && h.runners[lang] && h.runners[lang].ready) return { mode: 'server' };
+  if (lang === 'python') return (await browserPythonAvailable()) ? { mode: 'browser' } : { mode: 'none', detail: '브라우저 Python 파일(vendor/pyodide)을 찾지 못했어요.' };
+  const st = await browserCompilerStatus(lang);
+  return st.ready ? { mode: 'browser' } : { mode: 'none', detail: st.detail, missing: st.missing };
 }
 
 function serverMissingDetail(lang) {
-  const name = lang === 'cpp' ? 'C++' : lang === 'java' ? 'Java' : 'Python';
-  if (NO_SERVER) return `이 사이트는 정적 웹(GitHub Pages)이라 ${name} 컴파일·실행 서버가 없어요. 선생님이 실행 서버(npm start)를 따로 운영하고 배포 설정 RUNNER_API_URL에 주소를 넣으면 실행돼요. (Python·JavaScript는 지금 바로 실행돼요)`;
+  if (NO_SERVER) return '이 사이트는 정적 웹(GitHub Pages)이라 실행 서버가 없어요.';
   return '서버 실행기에 연결할 수 없어요. 선생님께 `npm start`로 서버를 켰는지 확인해 달라고 하세요.';
 }
+
+const BROWSER_INFO = {
+  python: () => ({ version: `Python ${pyVersion || '3.12'} (Pyodide)`, detail: '브라우저에서 WebAssembly Python으로 실행해요. 처음 실행할 때 한 번 약 14MB를 내려받아요.' }),
+  java: () => ({ version: 'Java (OpenJDK javac + TeaVM, WebAssembly)', detail: '브라우저에서 javac로 컴파일해 WebAssembly로 실행해요. 처음 실행할 때 한 번 약 8MB를 내려받아요.' }),
+  cpp: () => ({ version: 'C++17 (Clang, WebAssembly)', detail: '브라우저에서 Clang으로 컴파일해 WebAssembly로 실행해요. 처음 실행할 때 한 번 약 27MB를 내려받아요.' }),
+};
 
 /** 언어별 실행기 상태를 한 형식으로 */
 export async function runnerStatus(lang) {
   if (lang === 'javascript') return browserRunnerStatus();
-  if (lang === 'python') {
-    const mode = await pythonMode();
-    if (mode === 'browser') return { ready: true, browser: true, version: `Python ${pyVersion || '3.12'} (Pyodide)`, detail: '브라우저에서 WebAssembly Python으로 실행해요. 처음 실행할 때 한 번 약 14MB를 내려받아요.' };
-    if (mode === 'none') return { ready: false, detail: `${serverMissingDetail('python')} 브라우저 Python 파일(vendor/pyodide)도 찾지 못했어요.` };
+  const m = await langMode(lang);
+  if (m.mode === 'browser') return { ready: true, browser: true, ...BROWSER_INFO[lang]() };
+  if (m.mode === 'none') {
+    const h = await getHealth();
+    const s = h.reachable && h.runners && h.runners[lang];
+    if (s && !s.ready && !m.missing) return { ready: false, detail: `${s.detail} / ${m.detail}` };
+    return { ready: false, detail: m.missing ? `${serverMissingDetail(lang)} ${m.detail}` : m.detail };
   }
   const h = await getHealth();
-  if (!h.reachable) return { ready: false, detail: serverMissingDetail(lang) };
-  const s = h.runners && h.runners[lang];
-  if (!s) return { ready: false, detail: '서버가 이 언어를 지원하지 않아요.' };
-  return s;
+  return h.runners[lang];
 }
 
 // ---- 브라우저 Python (Pyodide 워커) ----
@@ -181,7 +189,15 @@ function runWorkerCase(code, payload, tok, signal) {
  */
 export async function runProgram({ lang, scope, code, cases, signal, onStatus }) {
   const { source, offset } = buildSource(lang, scope, code);
-  if (lang === 'python' && (await pythonMode()) === 'browser') {
+  const where = lang === 'javascript' ? null : await langMode(lang);
+  if (where && where.mode === 'browser' && (lang === 'java' || lang === 'cpp')) {
+    const tok = token();
+    const run = lang === 'java' ? runJavaInBrowser : runCppInBrowser;
+    const out = await run({ source, cases, token: tok, maxCommands: BROWSER_LIMITS.maxCommands, maxOutput: BROWSER_LIMITS.maxOutput, signal, onStatus });
+    return { ...out, token: tok, offset };
+  }
+  if (where && where.mode === 'none') return { status: 'system', error: where.detail, offset, notReady: true };
+  if (lang === 'python' && where.mode === 'browser') {
     const tok = token();
     try {
       await ensurePyWorker(onStatus);
@@ -198,7 +214,6 @@ export async function runProgram({ lang, scope, code, cases, signal, onStatus })
     }
     return { status: 'ok', token: tok, offset: 0, compile: { ok: true, stderr: '' }, cases: results };
   }
-  if (lang !== 'javascript' && NO_SERVER) return { status: 'system', error: serverMissingDetail(lang), offset, notReady: true };
   if (lang === 'javascript') {
     const st = browserRunnerStatus();
     if (!st.ready) return { status: 'system', error: st.detail, offset };
@@ -228,4 +243,12 @@ export async function runProgram({ lang, scope, code, cases, signal, onStatus })
     if (signal && signal.aborted) return { status: 'stopped', offset };
     return { status: 'system', error: '서버 실행기에 연결할 수 없어요. 네트워크나 서버 상태를 확인해 주세요.', offset };
   }
+}
+
+/** 브라우저 컴파일러를 쓰는 언어라면 미리 준비한다. 준비했으면 true, 실패하면 false, 해당 없으면 null. */
+export async function preloadRunner(lang, onStatus) {
+  if (lang !== 'java' && lang !== 'cpp') return null;
+  const where = await langMode(lang);
+  if (where.mode !== 'browser') return null;
+  return preloadBrowserCompiler(lang, onStatus);
 }

@@ -38,12 +38,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm install --no-audit --no-fund --ignore-scripts
       - run: npm run build:static
         env:
+          # 비워 두면 4개 언어 모두 브라우저 안의 컴파일러로 실행된다.
           # 저장소 Settings → Secrets and variables → Actions → Variables 에 RUNNER_API_URL을 넣으면
-          # Java·C++(와 서버 Python)을 그 실행 서버로 보낸다. 비워 두면 Python·JavaScript만 브라우저에서 실행된다.
+          # Python·Java·C++을 그 실행 서버로 보낸다 (서버가 준비 안 됐으면 브라우저로 돌아간다).
           RUNNER_API_URL: ${{ vars.RUNNER_API_URL }}
+      - name: 브라우저 실행기 검증 (모든 미션 × 4개 언어, 실제 Chromium)
+        if: ${{ vars.RUNNER_API_URL == '' }}
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node tests/browser-runners.test.js java,cpp,python,javascript
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

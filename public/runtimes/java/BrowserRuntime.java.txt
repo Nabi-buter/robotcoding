@@ -1,0 +1,211 @@
+
+// ---- 로봇 탐험대 브라우저 Java 런타임 (학생 코드 뒤에 붙는다) ----
+// 서버 런타임(server/runtimes/java)과 같은 지도 규칙과 출력 형식을 쓴다.
+// 미션 데이터와 실행 표식은 표준 입력으로 받고, 사례마다 상태를 초기화해 Main.main을 다시 부른다.
+final class RobotCommandLimit extends Error {
+    RobotCommandLimit() { super("로봇 명령 수 제한"); }
+}
+
+final class Robot {
+    static String TOKEN = "";
+    static int MAX_COMMANDS = 500;
+    private static final String DIRS = "ESWN";
+    private static Robot single;
+    private int count = 0;
+
+    public static Robot instance() {
+        if (single == null) single = new Robot();
+        return single;
+    }
+
+    void reset() { count = 0; }
+
+    static void emit(String cmd) { System.out.print("\u001eRBT:" + TOKEN + ":" + cmd + "\n"); }
+
+    static void reportError(String kind, int line, String message) {
+        String m = message == null ? "" : message.replace('\n', ' ').replace('\t', ' ');
+        System.err.print("\u001eERR:" + TOKEN + ":" + kind + "\t" + line + "\t" + m + "\n");
+    }
+
+    private void tick() {
+        count++;
+        if (count > MAX_COMMANDS) {
+            if (count == MAX_COMMANDS + 1) emit("limit");
+            throw new RobotCommandLimit();
+        }
+    }
+
+    private static Mission.World w() { return Mission.instance().world; }
+
+    private int[] front() {
+        Mission.World w = w();
+        int d = DIRS.indexOf(w.dir);
+        int[] dx = {1, 0, -1, 0};
+        int[] dy = {0, 1, 0, -1};
+        return new int[]{w.x + dx[d], w.y + dy[d]};
+    }
+
+    private boolean free(int x, int y) {
+        Mission.World w = w();
+        return x >= 0 && x < w.w && y >= 0 && y < w.h && w.rows[y].charAt(x) != '#';
+    }
+
+    public void move() {
+        tick();
+        int[] f = front();
+        if (free(f[0], f[1])) { w().x = f[0]; w().y = f[1]; emit("move"); }
+        else emit("bump");
+    }
+
+    public void turnLeft() {
+        tick();
+        Mission.World w = w();
+        w.dir = DIRS.charAt((DIRS.indexOf(w.dir) + 3) % 4);
+        emit("left");
+    }
+
+    public void turnRight() {
+        tick();
+        Mission.World w = w();
+        w.dir = DIRS.charAt((DIRS.indexOf(w.dir) + 1) % 4);
+        emit("right");
+    }
+
+    public boolean onCharger() {
+        Mission.World w = w();
+        return w.rows[w.y].charAt(w.x) == 'C';
+    }
+
+    public boolean frontIsClear() {
+        int[] f = front();
+        return free(f[0], f[1]);
+    }
+}
+
+final class Mission {
+    static final class World {
+        int w = 1, h = 1, x = 0, y = 0;
+        char dir = 'E';
+        String[] rows = {"."};
+    }
+
+    private static Mission single;
+    World world = new World();
+    private final java.util.LinkedHashMap<String, Object> data = new java.util.LinkedHashMap<>();
+    private final java.util.LinkedHashMap<String, String> kinds = new java.util.LinkedHashMap<>();
+
+    public static Mission instance() {
+        if (single == null) single = new Mission();
+        return single;
+    }
+
+    void load(String[] lines) {
+        world = new World();
+        data.clear();
+        kinds.clear();
+        int i = 0;
+        while (i < lines.length) {
+            String line = lines[i++];
+            if (line.isEmpty() || line.equals("END")) continue;
+            String[] p = line.split(" ", 3);
+            if (p[0].equals("WORLD")) {
+                String[] t = line.split(" ");
+                world.w = Integer.parseInt(t[1]); world.h = Integer.parseInt(t[2]);
+                world.x = Integer.parseInt(t[3]); world.y = Integer.parseInt(t[4]);
+                world.dir = t[5].charAt(0);
+                world.rows = new String[world.h];
+                for (int r = 0; r < world.h; r++) world.rows[r] = lines[i++];
+            } else if (p[0].equals("N")) {
+                put(p[1], "number", Integer.parseInt(p[2]));
+            } else if (p[0].equals("S")) {
+                put(p[1], "text", p.length > 2 ? p[2] : "");
+            } else if (p[0].equals("NL")) {
+                int n = Integer.parseInt(p[2]);
+                ArrayList<Integer> list = new ArrayList<>();
+                for (int k = 0; k < n; k++) list.add(Integer.parseInt(lines[i++]));
+                put(p[1], "numbers", list);
+            } else if (p[0].equals("SL")) {
+                int n = Integer.parseInt(p[2]);
+                ArrayList<String> list = new ArrayList<>();
+                for (int k = 0; k < n; k++) list.add(lines[i++]);
+                put(p[1], "texts", list);
+            } else if (p[0].equals("T")) {
+                int n = Integer.parseInt(p[2]);
+                java.util.LinkedHashMap<String, Integer> t = new java.util.LinkedHashMap<>();
+                for (int k = 0; k < n; k++) { String key = lines[i++]; t.put(key, Integer.parseInt(lines[i++])); }
+                put(p[1], "table", t);
+            }
+        }
+    }
+
+    private void put(String name, String kind, Object v) { data.put(name, v); kinds.put(name, kind); }
+
+    private Object get(String name, String kind) {
+        if (!data.containsKey(name)) {
+            throw new IllegalArgumentException("미션 데이터에 \"" + name + "\" 값이 없어요. 사용할 수 있는 이름: " + String.join(", ", data.keySet()));
+        }
+        if (!kinds.get(name).equals(kind)) throw new IllegalArgumentException("\"" + name + "\"는 " + kinds.get(name) + " 값이에요.");
+        return data.get(name);
+    }
+
+    public int number(String name) { return (Integer) get(name, "number"); }
+    public String text(String name) { return (String) get(name, "text"); }
+
+    @SuppressWarnings("unchecked")
+    public ArrayList<Integer> numbers(String name) { return new ArrayList<>((ArrayList<Integer>) get(name, "numbers")); }
+
+    @SuppressWarnings("unchecked")
+    public ArrayList<String> texts(String name) { return new ArrayList<>((ArrayList<String>) get(name, "texts")); }
+
+    public String[] textArray(String name) { return texts(name).toArray(new String[0]); }
+
+    public int[] numberArray(String name) {
+        ArrayList<Integer> l = numbers(name);
+        int[] a = new int[l.size()];
+        for (int k = 0; k < a.length; k++) a[k] = l.get(k);
+        return a;
+    }
+
+    @SuppressWarnings("unchecked")
+    public HashMap<String, Integer> table(String name) { return new HashMap<>((Map<String, Integer>) get(name, "table")); }
+}
+
+final class RobotHarness {
+    public static void main(String[] args) throws Exception {
+        java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+        int b;
+        while ((b = System.in.read()) != -1) buf.write(b);
+        String[] lines = new String(buf.toByteArray(), "UTF-8").split("\n", -1);
+        // 첫 줄: 표식 TOKEN, 명령 제한 / 이후: "CASE" 줄로 나뉜 사례별 미션 입력
+        String[] head = lines[0].split(" ");
+        Robot.TOKEN = head[0];
+        Robot.MAX_COMMANDS = Integer.parseInt(head[1]);
+        ArrayList<ArrayList<String>> cases = new ArrayList<>();
+        for (int i = 1; i < lines.length; i++) {
+            if (lines[i].equals("\u001eCASE")) cases.add(new ArrayList<>());
+            else if (!cases.isEmpty()) cases.get(cases.size() - 1).add(lines[i]);
+        }
+        for (int c = 0; c < cases.size(); c++) {
+            String marker = "\u001eCASE:" + Robot.TOKEN + ":" + c + "\n";
+            System.out.print(marker);
+            System.err.print(marker);
+            Mission.instance().load(cases.get(c).toArray(new String[0]));
+            Robot.instance().reset();
+            try {
+                Main.main(new String[0]);
+            } catch (RobotCommandLimit e) {
+                Robot.reportError("CommandLimit", 0, "로봇 명령이 " + Robot.MAX_COMMANDS + "번을 넘었어요.");
+            } catch (Throwable e) {
+                int line = 0;
+                StackTraceElement[] trace = e.getStackTrace();
+                if (trace != null) {
+                    for (StackTraceElement el : trace) {
+                        if ("Main".equals(el.getClassName()) && el.getLineNumber() > 0) { line = el.getLineNumber(); break; }
+                    }
+                }
+                Robot.reportError(e.getClass().getSimpleName(), line, e.getMessage());
+            }
+        }
+        System.out.flush();
+    }
+}
