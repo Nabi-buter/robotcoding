@@ -62,12 +62,13 @@ async function work({ m, lang, variant }) {
     if (!g0.passed) problems.push(`0단계 시작 코드 실패 → ${summarize(g0, ex0)}`);
   }
   // 1단계 / 고치기 시작 코드는 실패해야 한다
-  const l1 = resolveMission(m.id, lang, variant, 1);
+  // 도전 미션은 늘 4단계(처음부터 설계)로 시작하므로 그 시작 코드가 실패해야 한다
+  const l1 = resolveMission(m.id, lang, variant, m.type === 'challenge' ? 4 : 1);
   const ex1 = await execute(lang, l1, l1.starter);
   const g1 = grade({ checks: l1.checks, cases: l1.cases, results: ex1.results, code: l1.starter, lang, vars: l1.vars });
-  if (g1.passed) problems.push(`${m.type === 'fix' ? 'AI 코드' : '1단계 시작 코드'}가 그대로 통과함\n${l1.starter}`);
+  if (g1.passed) problems.push(`${m.type === 'fix' ? 'AI 코드' : m.type === 'challenge' ? '4단계 시작 코드' : '1단계 시작 코드'}가 그대로 통과함\n${l1.starter}`);
   // 2·3단계 시작 코드가 만들어지는지
-  for (const lv of [2, 3]) {
+  for (const lv of [2, 3, 4]) {
     const s = resolveMission(m.id, lang, variant, lv).starter;
     if (/\[\[[\s\S]*~~/.test(s) || /\{\{[a-zA-Z_]\w*\}\}/.test(s) || /^[!=?]/m.test(s)) problems.push(`${lv}단계 시작 코드에 표기법이 남음`);
   }

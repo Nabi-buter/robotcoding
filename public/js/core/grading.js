@@ -73,7 +73,10 @@ export const check = {
       if (!p) return { ok: true };
       const list = Array.isArray(p) ? p : [p];
       const ok = list.every((re) => {
-        if (re.min) return (code.match(new RegExp(re.re.source, re.re.flags.replace('g', '') + 'g')) || []).length >= re.min;
+        if (re.re) {
+          const n = (code.match(new RegExp(re.re.source, re.re.flags.replace('g', '') + 'g')) || []).length;
+          return n >= (re.min || 0) && n <= (re.max ?? Infinity);
+        }
         return re.test(code);
       });
       return { ok, expected: message, actual: ok ? '' : '조건을 만족하지 않아요', note: ok ? '' : message };

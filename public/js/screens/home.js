@@ -76,6 +76,10 @@ export function renderStart(main, { lang }) {
       h('span', { class: 'emoji', 'aria-hidden': 'true' }, '🧩'),
       h('h2', {}, '블록 코딩을 해봤어요'),
       h('span', { class: 'muted' }, '말하기 블록과 같은 일을 하는 출력문을 연결해 보고, 한 줄을 직접 써 봐요.')),
+    h('button', { class: 'card choice', type: 'button', id: 'choice-text', onClick: () => { begin('text'); location.hash = missionHref(lang, 'u1m1', 'main'); } },
+      h('span', { class: 'emoji', 'aria-hidden': 'true' }, '🚀'),
+      h('h2', {}, '텍스트 코딩을 조금 해봤어요'),
+      h('span', { class: 'muted' }, '빈칸 채우기 대신 여러 줄을 직접 조합하며 시작하고, 계속 잘하면 처음부터 설계하는 단계까지 올라가요. 단원마다 ⭐ 도전 미션도 기다려요.')),
   );
   main.append(choices);
   if (L.experience === 'block' && L.onboarding && L.onboarding.stage === 'match') renderMatch(main, lang);

@@ -80,6 +80,7 @@ h3 { font-size: 17px; margin: 0 0 8px; }
 .chip.warn { background: var(--warn-soft); color: var(--warn); }
 .chip.brand { background: var(--brand-soft); color: var(--brand); }
 .chip.accent { background: var(--accent-soft); color: var(--accent); }
+.chip.star { background: #fff1c2; color: #7a5200; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; cursor: pointer; text-decoration: none; color: var(--text); }
 .btn:hover:not(:disabled) { background: var(--surface-2); }
@@ -142,6 +143,10 @@ h3 { font-size: 17px; margin: 0 0 8px; }
 .mnode.next .icon { background: var(--brand); color: #fff; }
 .mnode.locked { color: var(--muted); background: var(--surface-2); cursor: not-allowed; }
 .mnode .tag { font-size: 11px; color: var(--muted); }
+.mnode.challenge { border-style: dashed; border-color: #d9a400; }
+.mnode.challenge .icon { background: #fff1c2; }
+.mnode.challenge.done .icon { background: #d9a400; color: #fff; }
+.mnode.challenge.locked { border-style: dashed; }
 .teacher { margin-top: 26px; }
 .teacher summary { cursor: pointer; font-weight: 700; color: var(--muted); }
 .help-table { border-collapse: collapse; font-size: 14px; margin-top: 8px; }

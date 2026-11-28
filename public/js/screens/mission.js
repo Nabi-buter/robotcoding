@@ -8,7 +8,7 @@ import { interpretCase, parseCompileError } from '../core/interpret.js';
 import { grade } from '../core/grading.js';
 import { placeName } from '../core/world.js';
 import { LEVEL_NAMES, findContributingLine } from '../core/levels.js';
-import { MISSION_BY_ID, resolveMission, TYPE_NAMES, VARIANT_NAMES, UNITS } from '../content/index.js';
+import { MISSION_BY_ID, resolveMission, TYPE_NAMES, VARIANT_NAMES, UNITS, challengeOfUnit } from '../content/index.js';
 import { lang as langState, load, save } from '../state/storage.js';
 import {
   levelFor, draftKey, isMissionOpen, recordResult, acceptScaffold, finishScaffold, nextTask,
@@ -58,7 +58,7 @@ export function renderMission(main, { lang, id, mode = 'main' }) {
   const badges = h('div', { class: 'mission-meta' },
     h('a', { href: `#/map/${lang}` }, '← 탐험 지도'),
     h('span', {}, `· ${meta.name} · ${unit.id}단원 ${unit.title}`),
-    h('span', { class: `chip ${m.type === 'fix' ? 'accent' : m.type === 'final' ? 'warn' : 'brand'}` }, TYPE_NAMES[m.type]),
+    h('span', { class: `chip ${m.type === 'fix' ? 'accent' : m.type === 'final' ? 'warn' : m.type === 'challenge' ? 'star' : 'brand'}` }, m.type === 'challenge' ? `⭐ ${TYPE_NAMES[m.type]} · 선택` : TYPE_NAMES[m.type]),
     VARIANT_NAMES[mode] ? h('span', { class: 'chip accent' }, VARIANT_NAMES[mode]) : null,
     h('span', { class: 'chip', title: '작성 도움 단계' }, `작성 도움: ${LEVEL_NAMES[level]}`),
     L.completed[id] && mode === 'main' ? h('span', { class: 'chip ok' }, '완료한 미션') : null,
@@ -79,7 +79,7 @@ export function renderMission(main, { lang, id, mode = 'main' }) {
   if (rm.learn) {
     const isNew = !L.completed[id];
     learn = h('details', { class: 'card learn', open: isNew ? true : null },
-      h('summary', {}, `💡 새 개념: ${rm.newConcept}`),
+      h('summary', {}, rm.learn.title ? `🧗 ${rm.learn.title}` : `💡 새 개념: ${rm.newConcept}`),
       h('p', {}, rm.learn.text),
       h('pre', { class: 'sample' }, rm.learn.code),
       rm.learn.note ? h('p', { class: 'small muted' }, rm.learn.note) : null,
@@ -322,7 +322,7 @@ export function renderMission(main, { lang, id, mode = 'main' }) {
     const outcome = report.passed ? 'pass' : 'fail';
     const rec = recordResult({ lang, missionId: id, mode, code, outcome, hintsUsed, level });
     let trophy = null;
-    if (report.passed && rm.type === 'final' && mode !== 'scaffold') trophy = awardTrophy({ lang, rm, code });
+    if (report.passed && (rm.type === 'final' || rm.type === 'challenge') && mode !== 'scaffold') trophy = awardTrophy({ lang, rm, code });
     if (report.passed && id === 'u1m1' && mode === 'main' && L.onboarding && !L.onboarding.result) {
       applyOnboardingResult(lang, { clean: hintsUsed === 0 });
       const callsign = (results[0].output[0] || '').replace(/^호출명\s*[:：]\s*/, '').trim();
@@ -425,7 +425,9 @@ export function renderMission(main, { lang, id, mode = 'main' }) {
         caseCompare(rep, c),
         h('p', { class: 'why' }, richText(why)),
       );
-      if (st.trophy) put(h('div', { class: 'trophy-pop' }, '🏆', h('span', {}, `${meta.name} · ${unit.id}단원 ${unit.title} 트로피를 얻었어요! `, h('a', { href: '#/desk' }, '내 책상에서 보기'))));
+      if (st.trophy) put(h('div', { class: 'trophy-pop' }, st.trophy.kind === 'challenge' ? '⭐' : '🏆', h('span', {}, st.trophy.kind === 'challenge' ? `${meta.name} · ${unit.id}단원 도전 배지를 얻었어요! ` : `${meta.name} · ${unit.id}단원 ${unit.title} 트로피를 얻었어요! `, h('a', { href: '#/desk' }, '내 책상에서 보기'))));
+      const challenge = rm.type === 'final' && mode === 'main' ? challengeOfUnit(rm.unit) : null;
+      if (challenge && !L.completed[challenge.id]) put(h('div', { class: 'notice' }, '⭐', h('span', {}, `도전 미션이 열렸어요: `, h('a', { href: missionHref(lang, challenge.id, 'main'), id: 'challenge-link' }, challenge.title), ' — 코딩을 조금 해 봤다면 도전해 보세요. 선택 과제라 건너뛰어도 진도는 그대로예요.')));
       if (st.rec && st.rec.levelUp) put(h('div', { class: 'notice' }, '⬆️', h('span', {}, '힌트 없이 연속으로 통과했어요. 다음 과제부터 한 단계 더 직접 써 볼 거예요.')));
       if (st.rec && st.rec.queued) put(h('div', { class: 'notice' }, st.rec.queued.reason === 'review' ? '🔁' : '🚀', h('span', {}, st.rec.queued.reason === 'review' ? '진도는 인정됐어요. 다음은 같은 단계에서 지도나 입력이 다른 짧은 복습이에요.' : '가장 높은 단계예요! 다음은 새 입력의 응용 과제예요.')));
       const actions = h('div', { class: 'result-actions' });

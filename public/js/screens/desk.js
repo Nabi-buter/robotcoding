@@ -20,12 +20,12 @@ export function renderDesk(main) {
   const callsign = s.profile.callsign;
   main.append(
     h('h1', {}, callsign ? `탐험가 ${callsign}의 책상` : '내 책상'),
-    h('p', { class: 'lead' }, '단원 종합 탐험을 마칠 때마다 언어와 단원이 새겨진 트로피가 생겨요. 서랍을 열어 트로피를 골라 보세요.'),
+    h('p', { class: 'lead' }, '단원 종합 탐험을 마칠 때마다 언어와 단원이 새겨진 트로피가, 도전 미션을 마치면 ⭐ 도전 배지가 생겨요. 서랍을 열어 골라 보세요.'),
   );
 
   const shelf = h('div', { class: 'shelf', 'aria-label': '책상 위 트로피' });
   if (!trophies.length) shelf.append(h('div', { class: 'shelf-empty' }, '아직 트로피가 없어요. 단원의 종합 탐험을 통과하면 여기에 놓여요.'));
-  for (const t of trophies.slice(-8)) shelf.append(h('div', { class: 'trophy-mini' }, trophySvg(t.lang), `${LANGS[t.lang].name} ${t.unit}`));
+  for (const t of trophies.slice(-10)) shelf.append(h('div', { class: 'trophy-mini' }, trophySvg(t.lang, t.kind), `${LANGS[t.lang].name} ${t.unit}${t.kind === 'challenge' ? '⭐' : ''}`));
 
   const drawer = h('div', { class: 'drawer', id: 'drawer', hidden: true });
   const drawerBtn = h('button', {
@@ -51,9 +51,9 @@ export function renderDesk(main) {
     for (const t of trophies) {
       const btn = h('button', {
         class: 'trophy-btn', type: 'button', 'aria-pressed': 'false', 'data-key': t.key,
-        'aria-label': `${LANGS[t.lang].name} ${t.unit}단원 ${t.unitTitle} 트로피, ${fmtDate(t.earnedAt)} 획득`,
+        'aria-label': `${LANGS[t.lang].name} ${t.unit}단원 ${t.unitTitle} ${t.kind === 'challenge' ? '도전 배지' : '트로피'}, ${fmtDate(t.earnedAt)} 획득`,
         onClick: () => select(t, btn),
-      }, trophySvg(t.lang), h('span', { class: 't-lang' }, LANGS[t.lang].name), h('span', { class: 't-unit' }, `${t.unit}단원 ${t.unitTitle}`));
+      }, trophySvg(t.lang, t.kind), h('span', { class: 't-lang' }, LANGS[t.lang].name), h('span', { class: 't-unit' }, `${t.unit}단원 ${t.kind === 'challenge' ? '도전 배지' : t.unitTitle}`));
       list.append(h('li', {}, btn));
     }
     // 화살표 키로 트로피 사이 이동
@@ -75,7 +75,7 @@ export function renderDesk(main) {
     const replayBox = h('div', { class: 'replay' });
     clear(detail);
     append(detail, [
-      h('h2', {}, `🏆 ${LANGS[t.lang].name} · ${t.unit}단원 ${t.unitTitle}`),
+      h('h2', {}, t.kind === 'challenge' ? `⭐ ${LANGS[t.lang].name} · ${t.unit}단원 도전 배지` : `🏆 ${LANGS[t.lang].name} · ${t.unit}단원 ${t.unitTitle}`),
       h('div', { class: 'row' }, h('span', { class: 'chip' }, `획득일 ${fmtDate(t.earnedAt)}`), h('span', { class: 'chip' }, `미션: ${t.missionTitle} (버전 ${t.missionVersion})`)),
       h('div', {}, h('strong', {}, '배운 개념: '), t.concepts.map((c) => h('span', { class: 'chip brand', style: { marginRight: '4px' } }, c))),
       h('div', {}, h('strong', {}, '내가 통과한 코드'), h('pre', { 'aria-label': '통과한 코드' }, t.code)),

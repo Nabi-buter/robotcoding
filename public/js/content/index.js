@@ -1,6 +1,7 @@
 // 커리큘럼: 8개 단원과 미션 목록, 미션을 언어·변형·도움 단계에 맞게 풀어내는 도구
 import { UNITS_1_4 } from './units-1-4.js';
 import { UNITS_5_8 } from './units-5-8.js';
+import { CHALLENGES } from './challenges.js';
 import { fillTemplate, makeStarter, makeSolution, keyLines } from '../core/levels.js';
 
 export const UNITS = [
@@ -19,14 +20,21 @@ export const CONCEPT_NAMES = {
   list: '목록', function: '함수', dict: '키와 값', combine: '개념 조합',
 };
 
-export const TYPE_NAMES = { write: '직접 작성', fix: 'AI 코드 고치기', final: '종합 탐험' };
+export const TYPE_NAMES = { write: '직접 작성', fix: 'AI 코드 고치기', final: '종합 탐험', challenge: '도전 미션' };
 export const VARIANT_NAMES = { main: '', review: '복습', apply: '응용', scaffold: '발판 연습', observe: '관찰' };
 
-export const MISSIONS = [...UNITS_1_4, ...UNITS_5_8];
+// 단원 순서대로, 도전 미션은 각 단원의 종합 탐험 뒤에 둔다.
+export const MISSIONS = [...UNITS_1_4, ...UNITS_5_8]
+  .flatMap((m) => (m.type === 'final' ? [m, ...CHALLENGES.filter((c) => c.unit === m.unit)] : [m]));
+export const CORE_MISSIONS = MISSIONS.filter((m) => m.type !== 'challenge');
 export const MISSION_BY_ID = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
 
 export function missionsOfUnit(unit) {
   return MISSIONS.filter((m) => m.unit === unit);
+}
+
+export function challengeOfUnit(unit) {
+  return MISSIONS.find((m) => m.unit === unit && m.type === 'challenge') || null;
 }
 
 export function finalOfUnit(unit) {
@@ -70,7 +78,7 @@ export function resolveMission(id, lang, variant = 'main', level = 1) {
     gameNote: fill(m.gameNote),
     hints: m.hints.map(fill),
     why: fill(m.why),
-    learn: m.learn ? { text: m.learn.text, code: m.learn.code[lang], note: m.learn.note ? m.learn.note[lang] : null } : null,
+    learn: m.learn ? { title: m.learn.title || null, text: m.learn.text, code: m.learn.code[lang], note: m.learn.note ? m.learn.note[lang] : null } : null,
     cases: m.cases(vars),
     checks: m.checks(vars),
     starter: makeStarter(raw, { level, type: m.type, vars, lang }),

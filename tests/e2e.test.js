@@ -324,6 +324,48 @@ try {
     check('멈춤/장애 흐름 화면 오류 없음', page.errors.length === 0, page.errors.join(' | '));
     await page.context().close();
   }
+  // 8. 조금 해 본 학생: 더 많이 직접 쓰는 시작 + 처음부터 설계 단계 + 도전 미션
+  {
+    const page = await freshPage();
+    await page.goto(`${BASE}/#/start/python`);
+    await page.click('#choice-text');
+    await page.waitForSelector('textarea');
+    const meta = await page.textContent('.mission-meta');
+    const starter = await page.inputValue('textarea');
+    check('텍스트 코딩 경험자: 여러 줄 조합 단계로 시작(빈칸 채우기 없음)', meta.includes('여러 줄 조합') && !starter.includes('탐험가'), starter.trim());
+    await setEditor(page, 'print("호출명: 해커")');
+    await runAndWait(page);
+    await page.goto(`${BASE}/#/mission/python/u1m2/main`);
+    await page.waitForSelector('textarea');
+    const meta2 = await page.textContent('.mission-meta');
+    const starter2 = await page.inputValue('textarea');
+    check('경험자는 일반 미션에서 "처음부터 설계하기" 단계까지 받음', meta2.includes('처음부터 설계') && starter2.includes('처음부터 설계하기'), starter2.trim());
+    await page.goto(`${BASE}/#/map/python`);
+    const lockedChallenge = await page.locator('.mnode.challenge.locked').count();
+    check('도전 미션은 종합 탐험 전에는 잠겨 있고 진도를 막지 않음', lockedChallenge === 8 && (await page.textContent('#unit-1')).includes('통신 켜기'));
+    // 1단원 종합 탐험을 통과하면 도전 미션이 열린다
+    for (const [id, code] of [['u1m2', 'print("SOS")'], ['u1m3', 'print("출발")\nrobot.move()\nrobot.move()\nprint("도착")'], ['u1m4', 'print("구조 요청")\nprint("위치 0번 칸")'], ['u1m5', 'print("SOS")\nprint("탐사 로봇 7호 응답 바람")']]) {
+      await page.goto(`${BASE}/#/mission/python/${id}/main`);
+      await page.waitForSelector('textarea');
+      await setEditor(page, code);
+      await runAndWait(page);
+    }
+    const finalResult = await page.textContent('#result');
+    check('종합 탐험 통과 → 도전 미션이 열렸다는 안내', finalResult.includes('도전 미션이 열렸어요'));
+    const before = (await store(page)).langs.python;
+    await page.click('#challenge-link');
+    await page.waitForFunction(() => location.hash.includes('/u1c/'));
+    await page.waitForSelector('textarea');
+    await setEditor(page, 'print("SOS")\nprint("기지 응답 바람")');
+    const twoPrints = await runAndWait(page);
+    await setEditor(page, 'print("SOS\\n기지 응답 바람")');
+    const onePrint = await runAndWait(page);
+    const st = await store(page);
+    check('도전 미션: 조건(출력문 하나)을 어기면 실패, 지키면 통과', !twoPrints.includes('목표 달성') && twoPrints.includes('출력문은 하나만') && onePrint.includes('목표 달성'), onePrint.slice(0, 60));
+    check('도전 미션 통과 → ⭐ 도전 배지, 작성 도움 단계는 그대로', onePrint.includes('도전 배지') && Boolean(st.trophies['python:1:challenge']) && JSON.stringify(st.langs.python.help) === JSON.stringify(before.help));
+    check('경험자 흐름 화면 오류 없음', page.errors.length === 0, page.errors.join(' | '));
+    await page.context().close();
+  }
 } catch (e) {
   check('테스트 실행 중 예외', false, String(e && e.stack || e));
 } finally {

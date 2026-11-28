@@ -2,15 +2,17 @@
 import { load, save } from './storage.js';
 import { UNITS } from '../content/index.js';
 
-export function trophyKey(lang, unit) { return `${lang}:${unit}`; }
+export function trophyKey(lang, unit, kind = 'final') { return kind === 'challenge' ? `${lang}:${unit}:challenge` : `${lang}:${unit}`; }
 
+/** 종합 탐험 트로피, 또는 도전 미션 배지(kind 'challenge')를 언어·단원마다 하나씩 준다. */
 export function awardTrophy({ lang, rm, code }) {
   const s = load();
-  const key = trophyKey(lang, rm.unit);
+  const kind = rm.type === 'challenge' ? 'challenge' : 'final';
+  const key = trophyKey(lang, rm.unit, kind);
   if (s.trophies[key]) return null;
   const unit = UNITS[rm.unit - 1];
   const trophy = {
-    key, lang, unit: rm.unit, unitTitle: unit.title, concepts: unit.learn,
+    key, kind, lang, unit: rm.unit, unitTitle: unit.title, concepts: kind === 'challenge' ? rm.review : unit.learn,
     missionId: rm.id, missionVersion: rm.version, missionTitle: rm.title,
     dataVariant: rm.dataVariant, level: rm.level, scope: rm.scope,
     code,

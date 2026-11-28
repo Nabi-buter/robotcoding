@@ -14,8 +14,10 @@ export function conceptOffset(lang, concept) {
 export function levelFor(lang, missionId) {
   const m = MISSION_BY_ID[missionId];
   const L = langState(lang);
+  if (m.type === 'challenge') return ADAPT.CHALLENGE_LEVEL;
   let level = clamp(m.baseLevel + conceptOffset(lang, m.concept), ADAPT.MIN_LEVEL, ADAPT.MAX_LEVEL);
-  if (m.newConcept && !L.completed[missionId]) level = Math.min(level, ADAPT.NEW_CONCEPT_MAX_LEVEL);
+  const cap = ADAPT.NEW_CONCEPT_MAX_LEVEL[L.experience] ?? ADAPT.NEW_CONCEPT_MAX_LEVEL.beginner;
+  if (m.newConcept && !L.completed[missionId]) level = Math.min(level, cap);
   if (m.type === 'final') level = Math.max(level, 1);
   return level;
 }
@@ -32,12 +34,15 @@ export function isMissionOpen(lang, missionId, teacher) {
   if (teacher) return true;
   const L = langState(lang);
   if (L.completed[missionId]) return true;
+  const m = MISSION_BY_ID[missionId];
+  // 도전 미션: 그 단원의 종합 탐험을 마치면 열린다 (선택 과제라 진도를 막지 않는다)
+  if (m && m.type === 'challenge') return Boolean(L.completed[finalOfUnit(m.unit).id]);
   return nextMissionInOrder(lang) === missionId;
 }
 
 export function nextMissionInOrder(lang) {
   const L = langState(lang);
-  const m = MISSIONS.find((x) => !L.completed[x.id]);
+  const m = MISSIONS.find((x) => x.type !== 'challenge' && !L.completed[x.id]);
   return m ? m.id : null;
 }
 
@@ -83,7 +88,7 @@ export function recordResult({ lang, missionId, mode, code, outcome, hintsUsed, 
     att.fails++;
     res.evaluated = true;
     pushHistory(L, { missionId, mode, outcome, level, hintsUsed });
-    if (att.fails >= ADAPT.STRUGGLE_FAILS) {
+    if (att.fails >= ADAPT.STRUGGLE_FAILS && m.type !== 'challenge') { // 도전 미션은 발판 대신 힌트로 돕는다
       res.suggestScaffold = true;
       att.fails = 0;
     }
@@ -108,6 +113,11 @@ export function recordResult({ lang, missionId, mode, code, outcome, hintsUsed, 
     return res;
   }
   if (alreadyDone) { save(); return res; } // 이미 끝낸 과제를 다시 푼 것은 평가하지 않는다
+  if (m.type === 'challenge') { // 선택 도전 과제는 작성 도움 단계를 바꾸지 않는다
+    pushHistory(L, { missionId, mode, outcome, level, hintsUsed });
+    save();
+    return res;
+  }
 
   res.evaluated = true;
   pushHistory(L, { missionId, mode, outcome, level, hintsUsed });
@@ -185,8 +195,8 @@ export function applyOnboardingResult(lang, { clean }) {
   const L = langState(lang);
   if (!L.onboarding || L.onboarding.result) return;
   L.onboarding.result = clean ? 'clean' : 'struggled';
-  if (L.experience === 'block') {
-    L.baseOffset = clean ? ADAPT.START_OFFSET.block : 0;
+  if (L.experience === 'block' || L.experience === 'text') {
+    L.baseOffset = clean ? ADAPT.START_OFFSET[L.experience] : ADAPT.STRUGGLE_START_OFFSET[L.experience];
     L.help.output = L.baseOffset;
   }
   save();

@@ -3,18 +3,19 @@
 //   1 부분 바꾸기: 예제의 한 부분만 바꾼다.
 //   2 한 줄 쓰기: 핵심 줄을 직접 쓴다.
 //   3 여러 줄 조합: 단계 설명 주석만 보고 여러 줄을 조합한다.
+//   4 처음부터 설계: 게임이 주는 데이터 줄(=)만 남기고 설계부터 직접 한다.
 //
 // 콘텐츠 표기법 (미션 code 문자열 안)
 //   [[정답~~다른값]]  1단계에서는 '다른값'을 보여 준다. 고치기 미션은 모든 단계에서 '다른값'(AI의 실수).
 //   줄 맨 앞 '!'      핵심 줄: 2단계에서는 TODO 주석으로 바뀌고, 3단계에서는 사라진다.
-//   줄 맨 앞 '='      바탕 줄: 모든 단계에 남는다.
+//   줄 맨 앞 '='      바탕 줄: 모든 단계에 남는다. (4단계에서도 남는 유일한 줄)
 //   줄 맨 앞 '?'      3단계에서만 보이는 단계 설명 주석.
 //   줄 맨 앞 '|'      앞 기호를 무시하고 그대로 쓴다.
 //   {{이름}}          변형(main/review/apply)의 값으로 바꾼다. 목록은 언어별 표기로 바뀐다.
 import { LANGS, literal } from './languages.js';
 
-export const LEVEL_NAMES = ['관찰하기', '한 부분 바꾸기', '한 줄 쓰기', '여러 줄 조합하기'];
-export const LEVEL_SHORT = ['관찰', '부분 바꾸기', '한 줄 쓰기', '여러 줄 조합'];
+export const LEVEL_NAMES = ['관찰하기', '한 부분 바꾸기', '한 줄 쓰기', '여러 줄 조합하기', '처음부터 설계하기'];
+export const LEVEL_SHORT = ['관찰', '부분 바꾸기', '한 줄 쓰기', '여러 줄 조합', '처음부터 설계'];
 
 export function fillTemplate(text, vars, lang) {
   return String(text).replace(/\{\{([a-zA-Z_]\w*)\}\}/g, (m, name) => {
@@ -60,7 +61,7 @@ export function makeStarter(raw, { level, type, vars, lang }) {
     const rest = line.slice(1);
     if (tag === '?') {
       flushTodo();
-      if (effective === 3) {
+      if (effective === 3) { // 4단계에서는 단계 설명도 주지 않는다
         const m = rest.match(/^(\s*)(.*)$/);
         out.push(`${m[1]}${c} ${m[2]}`);
       }
@@ -74,12 +75,12 @@ export function makeStarter(raw, { level, type, vars, lang }) {
         if (pendingTodo) pendingTodo.count++; else pendingTodo = { indent, count: 1 };
         continue;
       }
-      if (effective === 3) continue;
+      if (effective >= 3) continue;
       out.push(rest);
       continue;
     }
     flushTodo();
-    if (effective === 3) {
+    if (effective >= 3) {
       if (line.trim() === '') out.push('');
       continue;
     }
@@ -93,6 +94,8 @@ export function makeStarter(raw, { level, type, vars, lang }) {
     cleaned.push(l);
   }
   while (cleaned.length && cleaned[cleaned.length - 1].trim() === '') cleaned.pop();
+  if (effective === 4) cleaned.unshift(`${c} 처음부터 설계하기: 목표를 읽고 필요한 코드를 직접 설계해 작성하세요.`);
+  else if (effective === 3 && !cleaned.some((l) => l.trim() && !l.trim().startsWith(c))) cleaned.unshift(`${c} 목표를 보고 코드를 직접 작성하세요.`);
   return cleaned.join('\n') + '\n';
 }
 

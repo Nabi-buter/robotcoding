@@ -21,12 +21,15 @@ export function runnerLine(lang) {
 
 export function progressOf(lang) {
   const L = langState(lang);
-  const done = MISSIONS.filter((m) => L.completed[m.id]).length;
+  const core = MISSIONS.filter((m) => m.type !== 'challenge');
+  const done = core.filter((m) => L.completed[m.id]).length;
+  const challenges = MISSIONS.filter((m) => m.type === 'challenge');
+  const challengeDone = challenges.filter((m) => L.completed[m.id]).length;
   let unit = 1;
   for (const u of UNITS) { unit = u.id; if (!L.completed[finalOfUnit(u.id).id]) break; }
-  const allDone = done === MISSIONS.length;
-  const trophies = Object.values(load().trophies).filter((t) => t.lang === lang).length;
-  return { done, total: MISSIONS.length, unit, allDone, trophies, started: Boolean(L.experience) };
+  const allDone = done === core.length;
+  const trophies = Object.values(load().trophies).filter((t) => t.lang === lang && t.kind !== 'challenge').length;
+  return { done, total: core.length, unit, allDone, trophies, challengeDone, challengeTotal: challenges.length, started: Boolean(L.experience) };
 }
 
 export function lastInfo(lang) {
@@ -45,8 +48,18 @@ export function levelText(lang, id) {
   return ['관찰하기', '한 부분 바꾸기', '한 줄 쓰기', '여러 줄 조합하기'][levelFor(lang, id)];
 }
 
-export function trophySvg(lang) {
+export function trophySvg(lang, kind = 'final') {
   const colors = { python: '#3572a5', javascript: '#c9a400', java: '#b07219', cpp: '#f34b7d' };
+  if (kind === 'challenge') {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 56 64');
+    svg.setAttribute('class', 'trophy-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = `<path d="M18 2h8l6 16h-8zM38 2h-8l-6 16h8z" fill="${colors[lang] || '#555'}"/>
+  <circle cx="28" cy="38" r="18" fill="#f2b632" stroke="#b07d10" stroke-width="2"/>
+  <path d="M28 27l3.4 7 7.6 1-5.5 5.3 1.3 7.6L28 44.3 21.2 48l1.3-7.6L17 35l7.6-1z" fill="#fff6d5"/>`;
+    return svg;
+  }
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 56 64');
   svg.setAttribute('class', 'trophy-svg');

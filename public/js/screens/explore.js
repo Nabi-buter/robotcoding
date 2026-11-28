@@ -41,7 +41,7 @@ export function renderExplore(main, { lang }) {
     h('div', { class: 'explore-head' },
       h('div', {},
         h('h1', {}, `${LANGS[lang].name} 탐험 지도`),
-        h('p', { class: 'lead' }, `현재 ${p.unit}단원 · 미션 ${p.done}/${p.total} 완료 · 트로피 ${p.trophies}개`),
+        h('p', { class: 'lead' }, `현재 ${p.unit}단원 · 미션 ${p.done}/${p.total} 완료 · 트로피 ${p.trophies}개 · 도전 ${p.challengeDone}/${p.challengeTotal}`),
         runnerLine(lang)),
       resume),
   );
@@ -57,9 +57,11 @@ export function renderExplore(main, { lang }) {
       const isDone = Boolean(L.completed[m.id]);
       const open = isMissionOpen(lang, m.id, teacher);
       const isNext = next && next.missionId === m.id && next.variant === 'main';
-      const cls = `mnode${isDone ? ' done' : ''}${isNext ? ' next' : ''}${open ? '' : ' locked'}`;
-      const icon = h('span', { class: 'icon', 'aria-hidden': 'true' }, isDone ? '✓' : isNext ? '▶' : open ? '•' : '🔒');
-      const label = h('span', {}, m.title, h('br'), h('span', { class: 'tag' }, `${TYPE_NAMES[m.type]}${isDone ? ' · 완료' : isNext ? ' · 다음 미션' : open ? '' : ' · 잠김'}`));
+      const isChallenge = m.type === 'challenge';
+      const cls = `mnode${isDone ? ' done' : ''}${isNext ? ' next' : ''}${open ? '' : ' locked'}${isChallenge ? ' challenge' : ''}`;
+      const icon = h('span', { class: 'icon', 'aria-hidden': 'true' }, isDone ? '✓' : isNext ? '▶' : isChallenge ? '⭐' : open ? '•' : '🔒');
+      const lockedText = isChallenge ? ' · 종합 탐험 뒤 열림' : ' · 잠김';
+      const label = h('span', {}, m.title, h('br'), h('span', { class: 'tag' }, `${TYPE_NAMES[m.type]}${isChallenge ? ' · 선택' : ''}${isDone ? ' · 완료' : isNext ? ' · 다음 미션' : open ? '' : lockedText}`));
       list.append(h('li', {}, open
         ? h('a', { class: cls, href: missionHref(lang, m.id, 'main'), 'aria-label': `${m.title}, ${TYPE_NAMES[m.type]}${isDone ? ', 완료, 다시 열기' : isNext ? ', 다음 미션' : ''}` }, icon, label)
         : h('span', { class: cls, 'aria-disabled': 'true', 'aria-label': `${m.title}, 잠김` }, icon, label)));
@@ -71,7 +73,8 @@ export function renderExplore(main, { lang }) {
         h('div', { class: 'unit-title' },
           h('h2', { id: `unit-${u.id}`, style: { margin: 0 } }, `${u.id}. ${u.title}`),
           done ? h('span', { class: 'chip ok' }, '완료') : current ? h('span', { class: 'chip brand' }, '현재 단원') : unlocked ? null : h('span', { class: 'chip' }, '🔒 이전 단원 종합 탐험을 마치면 열려요'),
-          trophy ? h('a', { class: 'chip warn', href: '#/desk' }, '🏆 트로피') : null),
+          trophy ? h('a', { class: 'chip warn', href: '#/desk' }, '🏆 트로피') : null,
+          s.trophies[`${lang}:${u.id}:challenge`] ? h('a', { class: 'chip star', href: '#/desk' }, '⭐ 도전 배지') : null),
         h('p', { class: 'unit-learn' }, `배울 것: ${u.learn.join(' · ')}  —  마지막 탐험: ${u.finale}`),
         list)));
   }
