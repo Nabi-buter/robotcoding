@@ -62,7 +62,7 @@ export function prepare() {
   // C++
   tools.gpp = which('g++');
   if (tools.gpp) {
-    status.cpp = { ready: true, version: versionOf(tools.gpp, ['--version']), detail: '서버 g++ (C++17) 실행기' };
+    status.cpp = { ready: true, version: versionOf(tools.gpp, ['--version'], (t) => `g++ ${(t.split('\n')[0].match(/(\d+\.\d+(\.\d+)?)\s*$/) || [, ''])[1]} (C++17)`), detail: '서버 g++ (C++17) 실행기' };
   } else {
     status.cpp.detail = '서버에 g++가 없어요. g++(C++17 지원)를 설치하세요. 예: apt install g++';
   }
@@ -81,7 +81,7 @@ export function prepare() {
       fs.chmodSync(libDir, 0o755);
       for (const f of fs.readdirSync(libDir)) fs.chmodSync(path.join(libDir, f), 0o644);
       tools.javaLib = libDir;
-      status.java = { ready: true, version: versionOf(tools.java, ['-version']), detail: '서버 JDK 실행기' };
+      status.java = { ready: true, version: versionOf(tools.java, ['-version'], (t) => `Java ${(t.match(/version "([^"]+)"/) || [, ''])[1]}`), detail: '서버 JDK 실행기' };
     } else {
       status.java.detail = `Java 런타임 라이브러리 컴파일 실패: ${r.stderr}`;
     }

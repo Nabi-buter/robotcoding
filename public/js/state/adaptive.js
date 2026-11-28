@@ -70,7 +70,7 @@ function pushHistory(L, entry) {
  * mode: 'main' | 'review' | 'apply' | 'scaffold'
  * @returns {{ evaluated, events: string[], suggestScaffold, returnToOriginal, levelUp, queued, trophyEligible }}
  */
-export function recordResult({ lang, missionId, mode, code, outcome, hintsUsed, level }) {
+export function recordResult({ lang, missionId, mode, code, outcome, hintsUsed, level, errorKind = null }) {
   const L = langState(lang);
   const m = MISSION_BY_ID[missionId];
   const key = draftKey(missionId, mode);
@@ -87,7 +87,7 @@ export function recordResult({ lang, missionId, mode, code, outcome, hintsUsed, 
     att.lastHash = hash;
     att.fails++;
     res.evaluated = true;
-    pushHistory(L, { missionId, mode, outcome, level, hintsUsed });
+    pushHistory(L, { missionId, mode, outcome, level, hintsUsed, errorKind });
     if (att.fails >= ADAPT.STRUGGLE_FAILS && m.type !== 'challenge') { // 도전 미션은 발판 대신 힌트로 돕는다
       res.suggestScaffold = true;
       att.fails = 0;

@@ -7,31 +7,46 @@ const CELL = 60;
 const PAD = 26;
 const ROT = { E: 0, S: 90, W: 180, N: 270 };
 
+// 픽셀 로봇: 16x16 격자를 2.4배로 그린다. 오른쪽(E)을 볼 때 눈과 코가 오른쪽에 있다.
+const ROBOT_BODY = 'M2 3h11v10H2zM6 0h2v3H6zM13 6h2v4h-2z';
+const ROBOT_EYE = 'M9 5h3v3H9z';
+const ROBOT_PUPIL = 'M11 6h1v1h-1z';
+const ROBOT_WHEELS = 'M3 13h3v2H3zM9 13h3v2H9z';
 function robotShape(cx, cy, dir, { ghost = false } = {}) {
-  // 실제 로봇: 채워진 몸체 + 눈 + 방향 화살표 / 목표: 점선 테두리만 (모양으로 구별)
+  // 실제 로봇: 채워진 픽셀 몸체 + 눈 + 바퀴 / 목표: 점선 테두리만 (모양으로 구별)
   const g = s('g', { transform: `translate(${cx} ${cy}) rotate(${ROT[dir] || 0})` });
   if (ghost) {
-    g.append(s('rect', { x: -19, y: -19, width: 38, height: 38, rx: 9, class: 'goal-mark' }));
+    g.append(s('rect', { x: -18, y: -18, width: 36, height: 36, class: 'goal-mark' }));
     return g;
   }
-  g.append(
-    s('rect', { x: -18, y: -17, width: 34, height: 34, rx: 9, class: 'robot-body' }),
-    s('polygon', { points: '16,-9 27,0 16,9', class: 'robot-body' }),
-    s('circle', { cx: 4, cy: -7, r: 4.5, fill: '#fff' }),
-    s('circle', { cx: 4, cy: 7, r: 4.5, fill: '#fff' }),
-    s('circle', { cx: 5.5, cy: -7, r: 2, fill: '#1c2333' }),
-    s('circle', { cx: 5.5, cy: 7, r: 2, fill: '#1c2333' }),
+  const art = s('g', { transform: 'scale(2.4) translate(-8 -8)', 'shape-rendering': 'crispEdges' });
+  art.append(
+    s('path', { d: ROBOT_BODY, class: 'robot-body' }),
+    s('path', { d: ROBOT_EYE, class: 'robot-eye' }),
+    s('path', { d: ROBOT_PUPIL, fill: '#17191e' }),
+    s('path', { d: ROBOT_WHEELS, fill: '#17191e' }),
   );
+  g.append(art);
+  return g;
+}
+
+function charger(cx, cy) {
+  return s('path', { d: `M${cx + 2} ${cy - 16}h8l-6 12h7l-14 20 4-14h-7z`, fill: '#ffd23f', stroke: '#17191e', 'stroke-width': 2, 'stroke-linejoin': 'miter' });
+}
+
+function surveyPoint(cx, cy) {
+  const g = s('g', { stroke: 'var(--info)', 'stroke-width': 3, fill: 'none' });
+  g.append(s('rect', { x: cx - 12, y: cy - 12, width: 24, height: 24 }), s('path', { d: `M${cx} ${cy - 18}v10M${cx} ${cy + 8}v10M${cx - 18} ${cy}h10M${cx + 8} ${cy}h10` }));
   return g;
 }
 
 export function createMap() {
   const wrap = h('div', { class: 'map-wrap', role: 'img' });
   const legend = h('div', { class: 'map-legend' },
-    h('span', {}, svgIcon('robot'), '로봇(채워진 모양)'),
-    h('span', {}, svgIcon('goal'), '목표(점선과 깃발)'),
+    h('span', {}, svgIcon('robot'), '로봇'),
+    h('span', {}, svgIcon('goal'), '목표(점선·깃발)'),
     h('span', {}, svgIcon('trail'), '지나간 칸'),
-    h('span', {}, '⚡ 충전소'),
+    h('span', {}, svgIcon('charger'), '충전소'),
   );
   let world = null;
   let svg = null;
@@ -62,14 +77,14 @@ export function createMap() {
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
         const c = w.grid[y][x];
-        const rect = s('rect', { x: PAD + x * CELL + 2, y: PAD + y * CELL + 2, width: CELL - 4, height: CELL - 4, rx: 8, class: `cell${c === '#' ? ' wall' : ''}`, 'data-x': x, 'data-y': y });
+        const rect = s('rect', { x: PAD + x * CELL + 2, y: PAD + y * CELL + 2, width: CELL - 4, height: CELL - 4, rx: 3, class: `cell${c === '#' ? ' wall' : ''}`, 'data-x': x, 'data-y': y });
         cells.append(rect);
         const [cx, cy] = center(x, y);
-        if (c === 'C') cells.append(s('text', { x: cx, y: cy + 8, 'text-anchor': 'middle', 'font-size': 24, text: '⚡' }));
-        if (c === 'F') cells.append(s('text', { x: cx, y: cy + 8, 'text-anchor': 'middle', 'font-size': 22, text: '🔭' }));
+        if (c === 'C') cells.append(charger(cx, cy));
+        if (c === 'F') cells.append(surveyPoint(cx, cy));
         if (linear && c !== '#') {
           const idx = rows === 1 ? x : y;
-          if (rows === 1) cells.append(s('text', { x: cx, y: PAD + y * CELL + CELL + 14, 'text-anchor': 'middle', class: 'cell-idx', text: `${idx}번` }));
+          if (rows === 1) cells.append(s('text', { x: cx, y: PAD + y * CELL + CELL + 15, 'text-anchor': 'middle', class: 'cell-idx', text: `${idx}번` }));
           else cells.append(s('text', { x: PAD - 4, y: cy + 4, 'text-anchor': 'end', class: 'cell-idx', text: `${idx}` }));
         }
       }
@@ -112,17 +127,21 @@ export function createMap() {
     if (text == null) { bubble.hidden = true; return; }
     const [cx, cy] = center(x, y);
     const vb = svg.viewBox.baseVal;
-    bubble.style.left = `${(cx / vb.width) * 100}%`;
-    bubble.style.top = `${((cy - 24) / vb.height) * 100}%`;
     bubble.textContent = text === '' ? ' ' : text;
     bubble.hidden = false;
+    bubble.style.top = `${((cy - 24) / vb.height) * 100}%`;
+    // 지도 밖으로 넘치지 않게 가로 위치를 지도 안으로 제한한다 (좁은 휴대폰 화면)
+    const wrapW = wrap.clientWidth || 1;
+    const bw = bubble.offsetWidth;
+    const want = (cx / vb.width) * wrapW - bw / 2;
+    bubble.style.left = `${Math.max(0, Math.min(wrapW - bw, want))}px`;
   }
 
   function markTrail(cellsVisited) {
     clear(layers.trail);
     cellsVisited.forEach((p, i) => {
       if (i === 0) return;
-      const rect = s('rect', { x: PAD + p.x * CELL + 2, y: PAD + p.y * CELL + 2, width: CELL - 4, height: CELL - 4, rx: 8, class: 'cell trail' });
+      const rect = s('rect', { x: PAD + p.x * CELL + 2, y: PAD + p.y * CELL + 2, width: CELL - 4, height: CELL - 4, rx: 3, class: 'cell trail' });
       layers.trail.append(rect, s('text', { x: PAD + p.x * CELL + 10, y: PAD + p.y * CELL + 16, class: 'step-num', text: String(i) }));
     });
   }
@@ -167,7 +186,7 @@ export function createMap() {
 
   function flashBump(f) {
     const [cx, cy] = center(f.x, f.y);
-    const t = s('text', { x: cx, y: cy - 26, 'text-anchor': 'middle', 'font-size': 18, text: '💥' });
+    const t = s('path', { d: `M${cx - 4} ${cy - 40}h8v6h6v8h-6v6h-8v-6h-6v-8h6z`, fill: 'var(--bad)', stroke: '#17191e', 'stroke-width': 2 });
     layers.actors.append(t);
     setTimeout(() => t.remove(), 500);
   }
@@ -190,9 +209,10 @@ export function createMap() {
 }
 
 function svgIcon(kind) {
-  const svg = s('svg', { viewBox: '0 0 20 20', width: 18, height: 18, 'aria-hidden': 'true' });
-  if (kind === 'robot') svg.append(s('rect', { x: 2, y: 3, width: 14, height: 14, rx: 4, class: 'robot-body' }), s('polygon', { points: '16,7 19,10 16,13', class: 'robot-body' }));
-  if (kind === 'goal') svg.append(s('rect', { x: 2, y: 4, width: 13, height: 13, rx: 3, class: 'goal-mark', 'stroke-width': 2 }), s('polygon', { points: '15,1 20,3 15,5', class: 'goal-flag' }));
-  if (kind === 'trail') svg.append(s('rect', { x: 2, y: 2, width: 16, height: 16, rx: 4, class: 'cell trail' }));
+  const svg = s('svg', { viewBox: '0 0 20 20', width: 16, height: 16, 'aria-hidden': 'true', 'shape-rendering': 'crispEdges' });
+  if (kind === 'robot') svg.append(s('path', { d: 'M3 5h12v11H3zM15 8h3v5h-3z', class: 'robot-body' }), s('path', { d: 'M10 7h3v3h-3z', class: 'robot-eye' }));
+  if (kind === 'goal') svg.append(s('rect', { x: 2, y: 5, width: 12, height: 12, class: 'goal-mark', 'stroke-width': 2 }), s('path', { d: 'M15 1h2v8h-2zM17 1h3l-1 2 1 2h-3z', class: 'goal-flag' }));
+  if (kind === 'trail') svg.append(s('rect', { x: 2, y: 2, width: 16, height: 16, class: 'cell trail' }));
+  if (kind === 'charger') svg.append(s('path', { d: 'M10 1h6l-4 7h5L7 19l3-9H5z', fill: '#ffd23f', stroke: '#17191e', 'stroke-width': 1.5 }));
   return svg;
 }

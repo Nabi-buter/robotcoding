@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>로봇 탐험대</title>
   <meta name="description" content="실제 프로그래밍 언어로 탐사 로봇을 조종하며 배우는 한국어 코딩 학습">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='16' width='44' height='36' rx='10' fill='%232f6fed'/%3E%3Ccircle cx='25' cy='33' r='5' fill='white'/%3E%3Ccircle cx='39' cy='33' r='5' fill='white'/%3E%3Crect x='30' y='6' width='4' height='10' fill='%232f6fed'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff6a2b' d='M7 0h2v2h3v2h1v6h-1v1H4v-1H3V4h1V2h3z'/%3E%3Cpath fill='%2317191e' d='M6 5h1v2H6zm3 0h1v2H9zM6 8h4v1H6z'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#17191e">
+  <link rel="preload" href="fonts/Galmuri11-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
   <script src="config.js"></script>
 </head>
@@ -13,17 +15,17 @@
   <a class="skip" href="#main">본문으로 건너뛰기</a>
   <header class="topbar">
     <a class="brand" href="#/" aria-label="로봇 탐험대 처음 화면">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="16" width="44" height="36" rx="10" class="brand-body"/><circle cx="25" cy="33" r="5" fill="#fff"/><circle cx="39" cy="33" r="5" fill="#fff"/><rect x="30" y="6" width="4" height="10" class="brand-body"/><circle cx="32" cy="6" r="4" class="brand-tip"/></svg>
+      <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ff6a2b" d="M7 0h2v2h3v2h1v6h-1v1H4v-1H3V4h1V2h3z"/><path fill="#17191e" d="M6 5h1v2H6zm3 0h1v2H9zM6 8h4v1H6z"/><path fill="#f3efe4" d="M4 12h8v3H9v-2H7v2H4z"/></svg>
       <span>로봇 탐험대</span>
     </a>
     <nav class="topnav" aria-label="주요 화면">
       <a href="#/" data-nav="home">언어 선택</a>
       <a href="#/map" data-nav="map" id="nav-map">탐험 지도</a>
-      <a href="#/desk" data-nav="desk">내 책상</a>
+      <a href="#/computer" data-nav="computer">내 컴퓨터</a>
     </nav>
     <div class="savebadge" id="savebadge" role="status" aria-live="polite">
-      <span class="savebadge-icon" aria-hidden="true">💾</span>
-      <span>이 브라우저에 저장돼요</span>
+      <svg class="ic" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 2h10l2 2v10H2zm2 2v3h7V4zm2 6v3h4v-3z"/></svg>
+      <span><span class="savebadge-long">이 브라우저에 </span>저장</span>
       <span class="savebadge-time" id="savebadge-time"></span>
     </div>
   </header>

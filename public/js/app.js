@@ -5,7 +5,7 @@ import { h, fmtTime } from './ui/dom.js';
 import { renderHome, renderStart } from './screens/home.js';
 import { renderExplore, renderBye } from './screens/explore.js';
 import { renderMission } from './screens/mission.js';
-import { renderDesk } from './screens/desk.js';
+import { renderComputer } from './screens/computer.js';
 
 const main = document.getElementById('main');
 let cleanup = null;
@@ -16,7 +16,8 @@ const ROUTES = [
   { re: /^#\/map\/(\w+)$/, nav: 'map', keys: ['lang'], render: renderExplore },
   { re: /^#\/map$/, nav: 'map', render: () => { const l = load().profile.lastLang; location.replace(l ? `#/map/${l}` : '#/'); } },
   { re: /^#\/mission\/(\w+)\/(\w+)\/(\w+)$/, nav: 'map', keys: ['lang', 'id', 'mode'], render: renderMission },
-  { re: /^#\/desk$/, nav: 'desk', render: (m) => renderDesk(m) },
+  { re: /^#\/computer$/, nav: 'computer', render: (m) => renderComputer(m) },
+  { re: /^#\/desk$/, nav: 'computer', render: () => { location.replace('#/computer'); } },
   { re: /^#\/bye\/(\w+)$/, nav: 'home', keys: ['lang'], render: renderBye },
 ];
 
@@ -53,10 +54,11 @@ function updateBadge() {
   const time = document.getElementById('savebadge-time');
   if (storageAvailable()) {
     badge.classList.remove('warn');
-    time.textContent = `· ${fmtTime(Date.now())} 저장됨`;
+    time.textContent = fmtTime(Date.now());
   } else {
     badge.classList.add('warn');
-    time.textContent = '· 저장할 수 없어요(시크릿 창?)';
+    time.textContent = '안 됨';
+    badge.title = '이 브라우저는 저장소를 쓸 수 없어요(시크릿 창 등).';
   }
 }
 

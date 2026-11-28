@@ -32,7 +32,10 @@ const setEditor = (page, code) => page.fill('textarea', code);
 async function runAndWait(page, timeout = 20000) {
   await page.click('#run-btn');
   await page.waitForSelector('#result:not([hidden])', { timeout });
-  return page.textContent('#result');
+  const text = await page.textContent('#result');
+  // 통과한 결과 카드는 class "ok" — 문구가 바뀌어도 판정이 흔들리지 않게 표식을 붙인다
+  const passed = await page.$eval('#result', (el) => el.classList.contains('ok'));
+  return passed ? `[PASS] ${text}` : text;
 }
 const store = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('robot-explorers:v1')));
 
@@ -58,7 +61,7 @@ try {
       await setEditor(page, CALL[lang]);
       const text = await runAndWait(page, 30000);
       const bubble = await page.textContent('.bubble');
-      check(`[${lang}] 첫 통신: 호출명이 말풍선에 나타남`, text.includes('목표 달성') && bubble.includes('호출명: 은하수'), `시작 코드 ${JSON.stringify(starter.trim())} · 말풍선 "${bubble}"`);
+      check(`[${lang}] 첫 통신: 호출명이 말풍선에 나타남`, text.includes('[PASS]') && bubble.includes('호출명: 은하수'), `시작 코드 ${JSON.stringify(starter.trim())} · 말풍선 "${bubble}"`);
     }
     check('첫 방문 흐름에서 화면 오류 없음', page.errors.length === 0, page.errors.join(' | '));
     await page.context().close();
@@ -96,7 +99,7 @@ try {
     await page.waitForSelector('textarea');
     const lvUp = await page.textContent('.mission-meta');
     const upStarter = await page.inputValue('textarea');
-    check('성공 2회 연속(힌트 없음) → 다음 과제 작성 범위 확대', r2.includes('한 단계 더 직접') && lvUp.includes('한 줄 쓰기') && upStarter.includes('TODO'), lvUp.replace(/\s+/g, ' '));
+    check('성공 2회 연속(힌트 없음) → 다음 과제 작성 범위 확대', r2.includes('직접 쓰는 부분이 늘어나요') && lvUp.includes('한 줄 쓰기') && upStarter.includes('TODO'), lvUp.replace(/\s+/g, ' '));
 
     // 같은 과제에서 코드를 수정한 뒤 두 번 연속 미도달 → 쉬운 발판 제안 → 수락 시 코드 보존, 원래 과제로 복귀
     await setEditor(page, 'print("출발")\nrobot.move()\n');
@@ -112,7 +115,7 @@ try {
     // 발판 연습: 일부가 채워진 예제를 고쳐 통과
     await setEditor(page, 'print("출발")\nrobot.move()\nrobot.move()\nprint("도착")\n');
     await runAndWait(page);
-    await page.click('text=원래 과제로 돌아가기');
+    await page.click('button:has-text("원래 과제로")');
     await page.waitForFunction(() => location.hash.endsWith('/u1m3/main') && !document.querySelector('.mission-meta')?.textContent.includes('발판'));
     await page.waitForSelector('textarea');
     const back = await page.inputValue('textarea');
@@ -154,7 +157,7 @@ try {
     await page.waitForSelector('textarea');
     await setEditor(page, 'ArrayList<String> supplies = mission.texts("supplies");\nfor (int i = 0; i < supplies.size(); i++) {\n    System.out.println(supplies.get(i));\n}\n');
     let t = await runAndWait(page, 30000);
-    check('[java] 목록 순회(ArrayList get/size) 직접 작성 통과', t.includes('목표 달성'), t.slice(0, 80));
+    check('[java] 목록 순회(ArrayList get/size) 직접 작성 통과', t.includes('[PASS]'), t.slice(0, 80));
     await page.goto(`${BASE}/#/mission/cpp/u6m4/main`);
     await page.waitForSelector('textarea');
     t = await runAndWait(page, 30000);
@@ -163,7 +166,7 @@ try {
     const fixed = (await page.inputValue('textarea')).replace('int result = battery - cost;', 'return battery - cost;');
     await setEditor(page, fixed);
     t = await runAndWait(page, 30000);
-    check('[cpp] AI 코드 고친 뒤 통과', t.includes('목표 달성'), t.slice(0, 80));
+    check('[cpp] AI 코드 고친 뒤 통과', t.includes('[PASS]'), t.slice(0, 80));
     await page.context().close();
   }
 
@@ -194,7 +197,7 @@ try {
     await setEditor(page, starter.replace('range(2)', 'range(3)'));
     const t2 = await runAndWait(page);
     const st = await store(page);
-    check('수정 후 재실행: 출발점에서 세 칸 이동해 통과', t2.includes('목표 3번 칸') && t2.includes('도착 3번 칸') && t2.includes('목표 달성') && (await page.locator('.map-wrap .cell.trail').count()) === 3);
+    check('수정 후 재실행: 출발점에서 세 칸 이동해 통과', t2.includes('목표 3번 칸') && t2.includes('도착 3번 칸') && t2.includes('[PASS]') && (await page.locator('.map-wrap .cell.trail').count()) === 3);
     check('힌트를 보고 통과 → 진도 인정 + 같은 단계의 복습 과제 대기', Boolean(st.langs.python.completed.u4m1) && st.langs.python.queue[0] && st.langs.python.queue[0].variant === 'review');
     await page.context().close();
   }
@@ -222,7 +225,7 @@ try {
     await page.waitForSelector('textarea');
     const resumed = await page.inputValue('textarea');
     const st = await store(page);
-    check('다른 언어 공부 후 돌아와도 원래 언어 초안·진도 복원', resumed.includes('아직 쓰는 중') && cppCard.includes('작성 중인 코드 있음') && Boolean(st.langs.javascript.completed.u1m1) && !st.langs.cpp.completed.u1m1);
+    check('다른 언어 공부 후 돌아와도 원래 언어 초안·진도 복원', resumed.includes('아직 쓰는 중') && cppCard.includes('쓰던 코드 있음') && Boolean(st.langs.javascript.completed.u1m1) && !st.langs.cpp.completed.u1m1);
     await page.context().close();
   }
 
@@ -240,22 +243,23 @@ try {
     await setEditor(page, solution + '// 두 번째 통과\n');
     const b = await runAndWait(page, 30000);
     let st = await store(page);
-    check('종합 미션 두 번 통과해도 트로피는 하나', a.includes('트로피를 얻었어요') && b.includes('목표 달성') && !b.includes('트로피를 얻었어요') && Object.keys(st.trophies).length === 1);
+    check('종합 미션 두 번 통과해도 트로피는 하나', a.includes('트로피 · 코드를 내 컴퓨터 폴더에 저장') && b.includes('[PASS]') && !b.includes('트로피 · 코드를') && Object.keys(st.trophies).length === 1);
     // 다른 미션에서 작성 중인 코드
     await page.goto(`${BASE}/#/mission/java/u5m1/main`);
     await page.waitForSelector('textarea');
     await setEditor(page, '// 지금 작성 중인 코드\nString[] supplies = {"물"};\n');
     await page.waitForTimeout(800);
     await page.goto(`${BASE}/#/desk`);
-    await page.click('#drawer-btn');
-    await page.focus('.trophy-btn');
+    await page.waitForFunction(() => location.hash === '#/computer');
+    await page.click('#folder-btn');
+    await page.focus('.file-btn');
     await page.keyboard.press('Enter');
     await page.click('#replay-btn');
     await page.waitForFunction(() => /다시 실행 완료/.test(document.querySelector('.replay')?.textContent || ''), null, { timeout: 30000 });
     const replay = await page.textContent('.replay');
-    const detail = await page.textContent('.trophy-detail');
+    const detail = await page.textContent('.file-detail');
     st = await store(page);
-    check('트로피 선택(키보드): 획득일·배운 개념·통과 코드 표시', detail.includes('획득일') && detail.includes('조건 반복') && detail.includes('robot.onCharger()'));
+    check('옛 주소(#/desk)는 내 컴퓨터로 이동, 저장한 프로그램 키보드 선택: 저장일·배운 개념·통과 코드 표시', detail.includes('저장 20') && detail.includes('조건 반복') && detail.includes('robot.onCharger()'));
     check('트로피 다시 실행: 당시 풀이가 같은 지도에서 실행됨', replay.includes('모두 통과') && replay.includes('이동한 칸: 4'), replay.slice(0, 160));
     check('다시 실행 후에도 현재 작성 중인 코드와 학습 기록 보존', st.langs.java.drafts['u5m1:main'].code.includes('지금 작성 중인 코드') && Object.keys(st.trophies).length === 1);
     // 모바일: 서랍 탭
@@ -264,10 +268,10 @@ try {
     await mp.goto(BASE);
     await mp.evaluate((s) => localStorage.setItem('robot-explorers:v1', JSON.stringify(s)), st);
     await mp.reload();
-    await mp.goto(`${BASE}/#/desk`);
-    await mp.tap('#drawer-btn');
-    await mp.tap('.trophy-btn');
-    check('모바일에서 서랍을 탭해 열고 트로피 선택', (await mp.textContent('.trophy-detail')).includes('획득일'));
+    await mp.goto(`${BASE}/#/computer`);
+    await mp.tap('#folder-btn');
+    await mp.tap('.file-btn');
+    check('모바일에서 폴더를 탭해 열고 저장한 프로그램 선택', (await mp.textContent('.file-detail')).includes('저장 20'));
     await mobile.close();
     await page.context().close();
   }
@@ -293,7 +297,7 @@ try {
       if (process.env.DEBUG) console.log(lang, JSON.stringify(err.slice(0, 200)), JSON.stringify(errBox));
       await setEditor(page, lang === 'python' ? 'while not robot.on_charger():\n    robot.move()\n' : 'while (!robot.onCharger()) {\n  robot.move();\n}\n');
       const ok = await runAndWait(page);
-      check(`[${lang}] 무한 반복 멈춤 → 문법 오류 표시 → 고쳐서 재실행 통과`, stopped.includes('멈췄어요') && !err.includes('목표 달성') && /1번째 줄|2번째 줄|3번째 줄/.test(errBox) && ok.includes('목표 달성'), errBox.slice(0, 90));
+      check(`[${lang}] 무한 반복 멈춤 → 문법 오류 표시 → 고쳐서 재실행 통과`, stopped.includes('멈췄어요') && !err.includes('[PASS]') && /1번째 줄|2번째 줄|3번째 줄/.test(errBox) && ok.includes('[PASS]'), errBox.slice(0, 90));
     }
     // 멈추지 않아도 시간 제한으로 끝난다
     await page.goto(`${BASE}/#/mission/python/u4m3/main`);
@@ -315,7 +319,7 @@ try {
     for (let i = 0; i < 3; i++) {
       await setEditor(page, `for _ in range(${i}):\n    robot.move()\n`);
       const s = await runAndWait(page);
-      if (i === 0) check('실행기 장애 시 준비 상태와 원인 표시', s.includes('실행기 문제') && s.includes('반영되지 않아요'), s.slice(0, 100));
+      if (i === 0) check('실행기 장애 시 준비 상태와 원인 표시', s.includes('실행기에서 답이 오지 않았어요') && s.includes('기록과 난이도에 넣지 않아요'), s.slice(0, 100));
     }
     const after = (await store(page)).langs.python;
     const offered = await page.locator('text=쉬운 발판').count();
@@ -351,7 +355,7 @@ try {
       await runAndWait(page);
     }
     const finalResult = await page.textContent('#result');
-    check('종합 탐험 통과 → 도전 미션이 열렸다는 안내', finalResult.includes('도전 미션이 열렸어요'));
+    check('종합 탐험 통과 → 도전 미션이 열렸다는 안내', finalResult.includes('도전 미션 열림'));
     const before = (await store(page)).langs.python;
     await page.click('#challenge-link');
     await page.waitForFunction(() => location.hash.includes('/u1c/'));
@@ -361,10 +365,72 @@ try {
     await setEditor(page, 'print("SOS\\n기지 응답 바람")');
     const onePrint = await runAndWait(page);
     const st = await store(page);
-    check('도전 미션: 조건(출력문 하나)을 어기면 실패, 지키면 통과', !twoPrints.includes('목표 달성') && twoPrints.includes('출력문은 하나만') && onePrint.includes('목표 달성'), onePrint.slice(0, 60));
-    check('도전 미션 통과 → ⭐ 도전 배지, 작성 도움 단계는 그대로', onePrint.includes('도전 배지') && Boolean(st.trophies['python:1:challenge']) && JSON.stringify(st.langs.python.help) === JSON.stringify(before.help));
+    check('도전 미션: 조건(출력문 하나)을 어기면 실패, 지키면 통과', !twoPrints.includes('[PASS]') && twoPrints.includes('출력문은 하나만') && onePrint.includes('[PASS]'), onePrint.slice(0, 60));
+    check('도전 미션 통과 → ⭐ 도전 배지, 작성 도움 단계는 그대로', onePrint.includes('도전 배지 · 코드를') && Boolean(st.trophies['python:1:challenge']) && JSON.stringify(st.langs.python.help) === JSON.stringify(before.help));
     check('경험자 흐름 화면 오류 없음', page.errors.length === 0, page.errors.join(' | '));
     await page.context().close();
+  }
+  // 9. 내 컴퓨터: 과제마다 XP·업그레이드·성취
+  {
+    const page = await freshPage();
+    await page.goto(`${BASE}/#/start/python`);
+    await page.click('#choice-new');
+    await page.waitForSelector('textarea');
+    await setEditor(page, 'print("호출명: 업글")');
+    const first = await runAndWait(page);
+    check('첫 통과 → +XP, 첫 업그레이드(메모리 4KB → 64KB), 성취 "첫 신호"', first.includes('+15 XP') && first.includes('메모리 4KB → 64KB') && first.includes('성취 · 첫 신호'), first.slice(0, 200));
+    await setEditor(page, 'print("호출명: 다시")');
+    const again = await runAndWait(page);
+    check('이미 끝낸 미션을 다시 풀면 XP를 또 주지 않음', again.includes('[PASS]') && !again.includes('XP'), again.slice(0, 120));
+    await page.goto(`${BASE}/#/computer`);
+    const comp = await page.textContent('main');
+    check('내 컴퓨터: XP·사양·성취 반영', comp.includes('XP 15') && comp.includes('64KB') && comp.includes('성취 1/13') && (await page.locator('.rig-svg').count()) === 1);
+    // 끝나지 않는 반복에 걸렸다가 고쳐서 통과 → "탈출 성공"
+    // 저장 대기 중인 화면이 없을 때(빈 페이지 → 처음 화면) 설정을 바꾼다
+    await page.goto('about:blank');
+    await page.goto(`${BASE}/#/`);
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('robot-explorers:v1')); s.settings.teacher = true; localStorage.setItem('robot-explorers:v1', JSON.stringify(s)); });
+    await page.goto('about:blank');
+    await page.goto(`${BASE}/#/mission/python/u4m3/main`);
+    await page.waitForSelector('textarea');
+    await setEditor(page, 'while True:\n    pass\n');
+    await runAndWait(page);
+    await setEditor(page, 'while not robot.on_charger():\n    robot.move()\n');
+    const esc = await runAndWait(page);
+    check('무한 반복 뒤 고쳐서 통과 → 성취 "탈출 성공"', esc.includes('성취 · 탈출 성공'), esc.slice(0, 200));
+    check('업그레이드 흐름 화면 오류 없음', page.errors.length === 0, page.errors.join(' | '));
+    await page.context().close();
+  }
+
+  // 10. 휴대폰 세로 화면·어두운 화면: 가로로 넘치거나 깨지지 않는지
+  {
+    const seed = { v: 1, langs: { python: { experience: 'beginner', onboarding: { stage: 'mission', result: 'clean' }, completed: { u1m1: { at: Date.now(), hintsUsed: 0, level: 1 }, u1m5: { at: Date.now(), hintsUsed: 1, level: 3 } }, last: { missionId: 'u4m1', variant: 'main', at: Date.now() } } }, trophies: {}, settings: { teacher: true }, profile: { callsign: '세로모드', lastLang: 'python' } };
+    const routes = ['#/', '#/start/java', '#/map/python', '#/mission/python/u4m1/main', '#/mission/python/u6m5/main', '#/computer', '#/bye/python'];
+    for (const [name, opts] of [['360x740', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }], ['390x844', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }], ['다크 1280', { viewport: { width: 1280, height: 900 }, colorScheme: 'dark' }]]) {
+      const ctx = await browser.newContext(opts);
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(BASE);
+      await page.evaluate((st) => localStorage.setItem('robot-explorers:v1', JSON.stringify(st)), seed);
+      await page.reload();
+      const problems = [];
+      for (const r of routes) {
+        await page.goto(`${BASE}/${r}`);
+        await page.waitForTimeout(400);
+        if (r.includes('u4m1')) { await page.click('#run-btn'); await page.waitForSelector('#result:not([hidden])', { timeout: 20000 }); }
+        const m = await page.evaluate(() => {
+          const over = document.documentElement.scrollWidth > window.innerWidth + 1;
+          const wide = [...document.querySelectorAll('main *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width > 0 && (b.right > window.innerWidth + 1 || b.left < -1); }).map((el) => el.className || el.tagName).slice(0, 3);
+          const wrapped = [...document.querySelectorAll('.controls .btn')].filter((b) => b.getBoundingClientRect().height > 60).map((b) => b.textContent);
+          return { over, wide, wrapped };
+        });
+        if (m.over || m.wide.length) problems.push(`${r} 넘침 ${m.wide.join(',')}`);
+        if (m.wrapped.length) problems.push(`${r} 버튼 글자 줄바꿈 ${m.wrapped.join(',')}`);
+      }
+      check(`[${name}] 모든 화면이 가로로 넘치지 않고 깨지지 않음`, problems.length === 0 && errors.length === 0, [...problems, ...errors].join(' | '));
+      await ctx.close();
+    }
   }
 } catch (e) {
   check('테스트 실행 중 예외', false, String(e && e.stack || e));
