@@ -39,6 +39,18 @@ export const check = {
       return { ok, expected: expected.join('\n'), actual: actual.join('\n'), note, lines: { expected, actual } };
     },
   }),
+  /** 벽이 아닌 모든 칸을 한 번 이상 지나갔는지 */
+  visitAll: () => ({
+    kind: 'visit',
+    run({ caseDef, sim }) {
+      const w = caseDef.world;
+      const seen = new Set(sim.trail.map((p) => `${p.x},${p.y}`));
+      let total = 0;
+      let missing = 0;
+      w.grid.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '#') { total++; if (!seen.has(`${x},${y}`)) missing++; } }));
+      return { ok: missing === 0, expected: `모든 칸 ${total}개 방문`, actual: `${total - missing}칸 방문${sim.bumps ? ` · 벽에 ${sim.bumps}번 부딪힘` : ''}`, note: missing ? `${missing}칸을 아직 못 지나갔어요.` : '' };
+    },
+  }),
   /** 말하기와 이동의 순서 */
   sequence: (fn) => ({
     kind: 'sequence',

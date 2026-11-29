@@ -56,6 +56,13 @@ def _load_input(path):
         elif kind == "SL":
             n = int(parts[2])
             data[parts[1]] = ("texts", [take() for _ in range(n)])
+        elif kind == "G":
+            n = int(parts[2])
+            grid = []
+            for _ in range(n):
+                cells = take().split()
+                grid.append([int(x) for x in cells[1:1 + int(cells[0])]])
+            data[parts[1]] = ("grid", grid)
         elif kind == "T":
             n = int(parts[2])
             table = {}
@@ -149,6 +156,9 @@ class Mission:
 
     def table(self, name):
         return dict(self._get(name, "table"))
+
+    def grid(self, name):
+        return [list(row) for row in self._get(name, "grid")]
 
 
 def main():

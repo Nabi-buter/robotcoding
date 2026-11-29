@@ -28,11 +28,12 @@ const robot = Object.freeze({
   frontIsClear() { const [nx, ny] = front(); return free(nx, ny); },
 });
 const inputs = P.inputs || {};
-const get = (name, kind) => { if (!(name in inputs)) throw new Error('미션 데이터에 "' + name + '" 값이 없어요. 사용할 수 있는 이름: ' + Object.keys(inputs).join(', ')); const v = inputs[name]; const k = typeof v === 'number' ? 'number' : typeof v === 'string' ? 'text' : Array.isArray(v) ? (v.every((x) => typeof x === 'number') ? 'numbers' : 'texts') : 'table'; if (k !== kind && !(Array.isArray(v) && v.length === 0 && (kind === 'numbers' || kind === 'texts'))) throw new Error('"' + name + '"는 ' + k + ' 값이에요.'); return v; };
+const get = (name, kind) => { if (!(name in inputs)) throw new Error('미션 데이터에 "' + name + '" 값이 없어요. 사용할 수 있는 이름: ' + Object.keys(inputs).join(', ')); const v = inputs[name]; const k = typeof v === 'number' ? 'number' : typeof v === 'string' ? 'text' : Array.isArray(v) ? (v.length && v.every((x) => Array.isArray(x)) ? 'grid' : v.every((x) => typeof x === 'number') ? 'numbers' : 'texts') : 'table'; if (k !== kind && !(Array.isArray(v) && v.length === 0 && (kind === 'numbers' || kind === 'texts'))) throw new Error('"' + name + '"는 ' + k + ' 값이에요.'); return v; };
 const mission = Object.freeze({
   number: (n) => get(n, 'number'), text: (n) => get(n, 'text'),
   numbers: (n) => [...get(n, 'numbers')], texts: (n) => [...get(n, 'texts')],
   table: (n) => new Map(Object.entries(get(n, 'table'))),
+  grid: (n) => get(n, 'grid').map((r) => [...r]),
 });
 const sink = () => {};
 const cons = Object.freeze({ log, info: log, warn: log, error: log, debug: sink, table: log });

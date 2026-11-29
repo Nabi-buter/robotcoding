@@ -42,7 +42,7 @@ const all = await Promise.all(langs.map(async (lang) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(BASE);
   const report = await page.evaluate(async ({ lang, only }) => {
-    const { MISSIONS, resolveMission } = await import('./js/content/index.js');
+    const { MISSIONS, resolveMission, isForLang } = await import('./js/content/index.js');
     const { runProgram } = await import('./js/core/runner.js');
     const { buildSource } = await import('./js/core/languages.js');
     const { interpretCase, parseCompileError } = await import('./js/core/interpret.js');
@@ -65,6 +65,7 @@ const all = await Promise.all(langs.map(async (lang) => {
     const failures = [];
     let n = 0;
     for (const m of MISSIONS) {
+      if (!isForLang(m, lang)) continue;
       if (only && !new RegExp(only).test(m.id)) continue;
       const sol = resolveMission(m.id, lang, 'main', 0);
       const a = await exec(sol, sol.solution);

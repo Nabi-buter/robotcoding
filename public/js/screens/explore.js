@@ -2,7 +2,7 @@
 import { h, fmtTime } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { LANGS } from '../core/languages.js';
-import { UNITS, missionsOfUnit, finalOfUnit, MISSION_BY_ID, TYPE_NAMES, VARIANT_NAMES, CONCEPT_NAMES } from '../content/index.js';
+import { UNITS, unitInfo, missionsOfUnit, finalOfUnit, MISSION_BY_ID, TYPE_NAMES, VARIANT_NAMES, CONCEPT_NAMES } from '../content/index.js';
 import { lang as langState, load, save } from '../state/storage.js';
 import { isMissionOpen, isUnitUnlocked, nextTask, conceptOffset, levelFor } from '../state/adaptive.js';
 import { LEVEL_NAMES } from '../core/levels.js';
@@ -50,13 +50,14 @@ export function renderExplore(main, { lang }) {
   );
 
   const units = h('div', { class: 'units' });
-  for (const u of UNITS) {
+  for (const u0 of UNITS) {
+    const u = unitInfo(u0.id, lang);
     const unlocked = isUnitUnlocked(lang, u.id, teacher);
-    const fin = finalOfUnit(u.id);
+    const fin = finalOfUnit(u.id, lang);
     const done = Boolean(L.completed[fin.id]);
     const current = !done && unlocked && u.id === p.unit;
     const list = h('ol', { class: 'mission-list' });
-    for (const m of missionsOfUnit(u.id)) {
+    for (const m of missionsOfUnit(u.id, lang)) {
       const isDone = Boolean(L.completed[m.id]);
       const open = isMissionOpen(lang, m.id, teacher);
       const isNext = next && next.missionId === m.id && next.variant === 'main';
@@ -86,7 +87,7 @@ export function renderExplore(main, { lang }) {
   // 선생님 도구
   const helpRows = Object.keys(CONCEPT_NAMES).map((c) => {
     const sample = UNITS.find((u) => u.concept === c);
-    const first = missionsOfUnit(sample.id)[0];
+    const first = missionsOfUnit(sample.id, lang)[0];
     return h('tr', {}, h('td', {}, CONCEPT_NAMES[c]), h('td', {}, String(conceptOffset(lang, c))), h('td', {}, LEVEL_NAMES[levelFor(lang, first.id)]));
   });
   main.append(h('details', { class: 'teacher card' },

@@ -12,7 +12,10 @@ export function encodeInput(c) {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) continue;
     if (typeof value === 'number') out.push(`N ${name} ${Math.trunc(value)}`);
     else if (typeof value === 'string') out.push(`S ${name} ${clean(value)}`);
-    else if (Array.isArray(value) && value.every((v) => typeof v === 'number')) {
+    else if (Array.isArray(value) && value.length && value.every((v) => Array.isArray(v))) {
+      // 2차원 숫자 격자: 줄마다 "개수 값 값 ..."
+      out.push(`G ${name} ${value.length}`, ...value.map((row) => [row.length, ...row.map((v) => Math.trunc(v))].join(' ')));
+    } else if (Array.isArray(value) && value.every((v) => typeof v === 'number')) {
       out.push(`NL ${name} ${value.length}`, ...value.map((v) => String(Math.trunc(v))));
     } else if (Array.isArray(value)) {
       out.push(`SL ${name} ${value.length}`, ...value.map(clean));

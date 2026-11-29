@@ -5,7 +5,7 @@ import { LANGS, LANG_ORDER } from '../core/languages.js';
 import { lang as langState, load, save, storageAvailable } from '../state/storage.js';
 import { runnerLine, progressOf, lastInfo, missionHref } from './common.js';
 import { HOSTING } from '../core/runner.js';
-import { UNITS } from '../content/index.js';
+import { UNITS, unitInfo } from '../content/index.js';
 import { ADAPT } from '../config.js';
 import { totalXp, rigFor } from '../state/progress.js';
 
@@ -33,8 +33,8 @@ export function renderHome(main) {
     const last = lastInfo(id);
     let status;
     if (!p.started) status = '아직 시작 전';
-    else if (p.allDone) status = `8개 단원 완주 · 트로피 ${p.trophies}개`;
-    else status = `${p.unit}단원 ${UNITS[p.unit - 1].title} · 미션 ${p.done}/${p.total}${last && last.hasDraft ? ' · 쓰던 코드 있음' : ''}`;
+    else if (p.allDone) status = `${UNITS.length}개 단원 완주 · 트로피 ${p.trophies}개`;
+    else status = `${p.unit}단원 ${unitInfo(p.unit, id).title} · 미션 ${p.done}/${p.total}${last && last.hasDraft ? ' · 쓰던 코드 있음' : ''}`;
     const actions = h('div', { class: 'actions' });
     if (!p.started) {
       actions.append(h('a', { class: 'btn primary', href: `#/start/${id}` }, `${meta.name}로 시작`));

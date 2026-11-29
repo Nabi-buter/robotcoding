@@ -4,25 +4,25 @@ export const LANGS = {
     id: 'python', name: 'Python', file: 'main.py', comment: '#', runner: 'server',
     sample: 'print("출발")', indent: '    ',
     api: 'robot.move() · robot.turn_left() · robot.turn_right() · robot.on_charger() · robot.front_is_clear()',
-    dataApi: 'mission.number("이름") · mission.text · mission.numbers · mission.texts · mission.table',
+    dataApi: 'mission.number("이름") · mission.text · mission.numbers · mission.texts · mission.table · mission.grid',
   },
   javascript: {
     id: 'javascript', name: 'JavaScript', file: 'main.js', comment: '//', runner: 'browser',
     sample: 'console.log("출발");', indent: '  ',
     api: 'robot.move() · robot.turnLeft() · robot.turnRight() · robot.onCharger() · robot.frontIsClear()',
-    dataApi: 'mission.number("이름") · mission.text · mission.numbers · mission.texts · mission.table (Map)',
+    dataApi: 'mission.number("이름") · mission.text · mission.numbers · mission.texts · mission.table (Map) · mission.grid',
   },
   java: {
     id: 'java', name: 'Java', file: 'Main.java', comment: '//', runner: 'server',
     sample: 'System.out.println("출발");', indent: '    ',
     api: 'robot.move() · robot.turnLeft() · robot.turnRight() · robot.onCharger() · robot.frontIsClear()',
-    dataApi: 'mission.number("이름") · mission.text · mission.numbers · mission.texts · mission.textArray · mission.table',
+    dataApi: 'mission.number("이름") · mission.text · mission.numbers · mission.texts · mission.textArray · mission.table · mission.grid',
   },
   cpp: {
     id: 'cpp', name: 'C++', file: 'main.cpp', comment: '//', runner: 'server',
     sample: "std::cout << \"출발\" << '\\n';", indent: '    ',
     api: 'robot.move() · robot.turn_left() · robot.turn_right() · robot.on_charger() · robot.front_is_clear()',
-    dataApi: 'mission.number("이름") · mission.text · mission.numbers · mission.texts · mission.table',
+    dataApi: 'mission.number("이름") · mission.text · mission.numbers · mission.texts · mission.table · mission.grid',
   },
 };
 
@@ -42,6 +42,8 @@ const CPP_HEAD = [
   '#include <string>',
   '#include <vector>',
   '#include <map>',
+  '#include <algorithm>',
+  '#include <cctype>',
   '#include "robot.h"  // 게임이 제공하는 robot, mission',
   '',
 ];

@@ -4,7 +4,7 @@
 //  - 작성 미션의 1단계(부분 바꾸기) 시작 코드는 그대로 실행하면 실패해야 한다.
 //  - 0단계(관찰) 시작 코드는 통과해야 한다.
 import { prepare, runJob, status } from '../server/sandbox.js';
-import { MISSIONS, resolveMission } from '../public/js/content/index.js';
+import { MISSIONS, resolveMission, isForLang } from '../public/js/content/index.js';
 import { buildSource, LANG_ORDER } from '../public/js/core/languages.js';
 import { interpretCase } from '../public/js/core/interpret.js';
 import { grade } from '../public/js/core/grading.js';
@@ -39,6 +39,7 @@ const jobs = [];
 for (const m of MISSIONS) {
   if (only && !only.test(m.id)) continue;
   for (const lang of langs) {
+    if (!isForLang(m, lang)) continue; // 13단원은 언어마다 다른 미션
     for (const variant of Object.keys(m.vars)) {
       jobs.push({ m, lang, variant });
     }

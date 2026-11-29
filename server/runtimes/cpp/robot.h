@@ -23,6 +23,7 @@ public:
     std::vector<int> numbers(const std::string& name) const;
     std::vector<std::string> texts(const std::string& name) const;
     std::map<std::string, int> table(const std::string& name) const;
+    std::vector<std::vector<int>> grid(const std::string& name) const;
     robot_runtime::MissionData* data_;  // 게임 내부 데이터
 };
 
@@ -125,6 +126,7 @@ struct MissionData {
     std::map<std::string, std::vector<int>> number_lists;
     std::map<std::string, std::vector<std::string>> text_lists;
     std::map<std::string, std::map<std::string, int>> tables;
+    std::map<std::string, std::vector<std::vector<int>>> grids;
 
     void check(const std::string& name, const std::string& kind) const {
         auto it = kinds.find(name);
@@ -182,6 +184,18 @@ ROBOT_FN Mission::Mission() : data_(new robot_runtime::MissionData()) {
             std::vector<std::string> v;
             for (int k = 0; k < n; k++) v.push_back(take());
             d.text_lists[name] = v; d.kinds[name] = "texts";
+        } else if (kind == "G") {
+            int n = std::stoi(rest);
+            std::vector<std::vector<int>> g;
+            for (int k = 0; k < n; k++) {
+                std::istringstream rs(take());
+                int count = 0;
+                rs >> count;
+                std::vector<int> row;
+                for (int c = 0; c < count; c++) { int v = 0; rs >> v; row.push_back(v); }
+                g.push_back(row);
+            }
+            d.grids[name] = g; d.kinds[name] = "grid";
         } else if (kind == "T") {
             int n = std::stoi(rest);
             std::map<std::string, int> t;
@@ -196,6 +210,7 @@ ROBOT_FN std::string Mission::text(const std::string& name) const { data_->check
 ROBOT_FN std::vector<int> Mission::numbers(const std::string& name) const { data_->check(name, "numbers"); return data_->number_lists.at(name); }
 ROBOT_FN std::vector<std::string> Mission::texts(const std::string& name) const { data_->check(name, "texts"); return data_->text_lists.at(name); }
 ROBOT_FN std::map<std::string, int> Mission::table(const std::string& name) const { data_->check(name, "table"); return data_->tables.at(name); }
+ROBOT_FN std::vector<std::vector<int>> Mission::grid(const std::string& name) const { data_->check(name, "grid"); return data_->grids.at(name); }
 
 ROBOT_GLOBAL Mission mission;
 

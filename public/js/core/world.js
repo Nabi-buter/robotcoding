@@ -73,6 +73,25 @@ export function pad() {
   return { grid: ['...'], robot: { x: 1, y: 0, dir: 'E' }, goal: null };
 }
 
+/** 한 변이 n칸인 정사각형 순찰로 (가운데는 벽). 로봇은 왼쪽 위에서 오른쪽을 본다. */
+export function ring(n) {
+  const grid = [];
+  for (let y = 0; y <= n; y++) grid.push(y === 0 || y === n ? '.'.repeat(n + 1) : `.${'#'.repeat(n - 1)}.`);
+  return { grid, robot: { x: 0, y: 0, dir: 'E' }, goal: { x: 0, y: 0 } };
+}
+
+/** 벽 없는 rows×cols 격자. goal을 주지 않으면 목표 표시가 없다. */
+export function openGrid(rows, cols, goal = null) {
+  return { grid: Array.from({ length: rows }, () => '.'.repeat(cols)), robot: { x: 0, y: 0, dir: 'E' }, goal };
+}
+
+/** 문자열로 그린 미로. 'C'가 목표(충전소), 로봇은 왼쪽 위에서 오른쪽을 본다. */
+export function maze(lines) {
+  let goal = null;
+  lines.forEach((row, y) => { const x = row.indexOf('C'); if (x >= 0) goal = { x, y }; });
+  return { grid: [...lines], robot: { x: 0, y: 0, dir: 'E' }, goal };
+}
+
 /** 갈림길 지도: 오른쪽 끝은 탐사 지점, 아래 끝은 충전소 */
 export function fork(goalKind) {
   const world = { grid: ['...F', '.###', 'C###'], robot: { x: 0, y: 0, dir: 'E' } };

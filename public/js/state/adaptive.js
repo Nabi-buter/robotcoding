@@ -1,6 +1,6 @@
 // 결과에 따라 조절되는 작성 도움: 난이도는 학생의 등급이 아니라 "현재 언어·개념에서 제공할 작성 도움의 양"이다.
 import { ADAPT } from '../config.js';
-import { MISSIONS, MISSION_BY_ID, finalOfUnit } from '../content/index.js';
+import { MISSION_BY_ID, finalOfUnit, missionsFor, isForLang } from '../content/index.js';
 import { lang as langState, save, hashCode } from './storage.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -26,7 +26,7 @@ export function draftKey(missionId, variant) { return `${missionId}:${variant}`;
 
 export function isUnitUnlocked(lang, unit, teacher) {
   if (teacher || unit === 1) return true;
-  const prevFinal = finalOfUnit(unit - 1);
+  const prevFinal = finalOfUnit(unit - 1, lang);
   return Boolean(langState(lang).completed[prevFinal.id]);
 }
 
@@ -36,13 +36,14 @@ export function isMissionOpen(lang, missionId, teacher) {
   if (L.completed[missionId]) return true;
   const m = MISSION_BY_ID[missionId];
   // 도전 미션: 그 단원의 종합 탐험을 마치면 열린다 (선택 과제라 진도를 막지 않는다)
-  if (m && m.type === 'challenge') return Boolean(L.completed[finalOfUnit(m.unit).id]);
+  if (!m || !isForLang(m, lang)) return false;
+  if (m.type === 'challenge') return Boolean(L.completed[finalOfUnit(m.unit, lang).id]);
   return nextMissionInOrder(lang) === missionId;
 }
 
 export function nextMissionInOrder(lang) {
   const L = langState(lang);
-  const m = MISSIONS.find((x) => x.type !== 'challenge' && !L.completed[x.id]);
+  const m = missionsFor(lang).find((x) => x.type !== 'challenge' && !L.completed[x.id]);
   return m ? m.id : null;
 }
 

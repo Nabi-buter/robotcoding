@@ -1,7 +1,7 @@
 import { h } from '../ui/dom.js';
 import { runnerStatus } from '../core/runner.js';
 import { LANGS } from '../core/languages.js';
-import { MISSIONS, UNITS, MISSION_BY_ID, finalOfUnit } from '../content/index.js';
+import { UNITS, MISSION_BY_ID, finalOfUnit, missionsFor } from '../content/index.js';
 import { lang as langState, load } from '../state/storage.js';
 import { levelFor } from '../state/adaptive.js';
 import { LEVEL_NAMES } from '../core/levels.js';
@@ -22,12 +22,13 @@ export function runnerLine(lang) {
 
 export function progressOf(lang) {
   const L = langState(lang);
-  const core = MISSIONS.filter((m) => m.type !== 'challenge');
+  const mine = missionsFor(lang);
+  const core = mine.filter((m) => m.type !== 'challenge');
   const done = core.filter((m) => L.completed[m.id]).length;
-  const challenges = MISSIONS.filter((m) => m.type === 'challenge');
+  const challenges = mine.filter((m) => m.type === 'challenge');
   const challengeDone = challenges.filter((m) => L.completed[m.id]).length;
   let unit = 1;
-  for (const u of UNITS) { unit = u.id; if (!L.completed[finalOfUnit(u.id).id]) break; }
+  for (const u of UNITS) { unit = u.id; if (!L.completed[finalOfUnit(u.id, lang).id]) break; }
   const allDone = done === core.length;
   const trophies = Object.values(load().trophies).filter((t) => t.lang === lang && t.kind !== 'challenge').length;
   return { done, total: core.length, unit, allDone, trophies, challengeDone, challengeTotal: challenges.length, started: Boolean(L.experience) };

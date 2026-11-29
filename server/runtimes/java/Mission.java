@@ -57,6 +57,17 @@ public final class Mission {
                         for (int k = 0; k < n; k++) list.add(lines[i++]);
                         put(p[1], "texts", list); break;
                     }
+                    case "G": {
+                        int n = Integer.parseInt(p[2]);
+                        int[][] g = new int[n][];
+                        for (int r = 0; r < n; r++) {
+                            String[] cells = lines[i++].trim().split(" ");
+                            int count = Integer.parseInt(cells[0]);
+                            g[r] = new int[count];
+                            for (int c = 0; c < count; c++) g[r][c] = Integer.parseInt(cells[c + 1]);
+                        }
+                        put(p[1], "grid", g); break;
+                    }
                     case "T": {
                         int n = Integer.parseInt(p[2]);
                         LinkedHashMap<String, Integer> t = new LinkedHashMap<>();
@@ -98,6 +109,17 @@ public final class Mission {
         int[] a = new int[l.size()];
         for (int k = 0; k < a.length; k++) a[k] = l.get(k);
         return a;
+    }
+
+    /** 2차원 격자 (행마다 길이가 다를 수 있다) */
+    public int[][] grid(String name) {
+        int[][] g = (int[][]) get(name, "grid");
+        int[][] copy = new int[g.length][];
+        for (int r = 0; r < g.length; r++) {
+            copy[r] = new int[g[r].length];
+            for (int c = 0; c < g[r].length; c++) copy[r][c] = g[r][c];
+        }
+        return copy;
     }
 
     @SuppressWarnings("unchecked")

@@ -8,7 +8,7 @@ import { interpretCase, parseCompileError } from '../core/interpret.js';
 import { grade } from '../core/grading.js';
 import { placeName } from '../core/world.js';
 import { LEVEL_NAMES, findContributingLine } from '../core/levels.js';
-import { MISSION_BY_ID, resolveMission, TYPE_NAMES, VARIANT_NAMES, UNITS, challengeOfUnit } from '../content/index.js';
+import { MISSION_BY_ID, resolveMission, TYPE_NAMES, VARIANT_NAMES, unitInfo, challengeOfUnit, isForLang } from '../content/index.js';
 import { lang as langState, load, save } from '../state/storage.js';
 import {
   levelFor, draftKey, isMissionOpen, recordResult, acceptScaffold, finishScaffold, nextTask,
@@ -31,7 +31,7 @@ export function renderMission(main, { lang, id, mode = 'main' }) {
   const L = langState(lang);
   const meta = LANGS[lang];
   const m = MISSION_BY_ID[id];
-  if (!m || !['main', 'review', 'apply', 'scaffold'].includes(mode)) { location.hash = `#/map/${lang}`; return null; }
+  if (!m || !isForLang(m, lang) || !['main', 'review', 'apply', 'scaffold'].includes(mode)) { location.hash = `#/map/${lang}`; return null; }
   if (!L.experience) { location.hash = `#/start/${lang}`; return null; }
   if (mode === 'main' && !isMissionOpen(lang, id, s.settings.teacher)) {
     main.append(h('div', { class: 'card' }, h('h1', { class: 'row' }, icon('lock'), '아직 잠긴 미션'), h('p', {}, '앞 미션을 끝내면 열려요.'), h('a', { class: 'btn primary', href: `#/map/${lang}` }, icon('map'), '탐험 지도로')));
@@ -57,7 +57,7 @@ export function renderMission(main, { lang, id, mode = 'main' }) {
   let errorShown = false;
 
   // ---- 상단: 목표 ----
-  const unit = UNITS[m.unit - 1];
+  const unit = unitInfo(m.unit, lang);
   const badges = h('div', { class: 'mission-meta' },
     h('a', { class: 'backlink', href: `#/map/${lang}` }, icon('back'), '탐험 지도'),
     h('span', {}, `${meta.name} · ${unit.id}단원 ${unit.title}`),
@@ -389,6 +389,8 @@ export function renderMission(main, { lang, id, mode = 'main' }) {
           h('div', {}, h('span', { class: 'label' }, '기대한 출력'), h('pre', {}, d.expected || '(없음)')),
           h('div', {}, h('span', { class: 'label' }, '실제 출력'), h('pre', {}, d.actual || '(없음)'), d.note ? h('div', { class: 'small' }, d.note) : null),
         );
+      } else if (d.kind === 'visit') {
+        box.append(h('div', {}, h('span', { class: 'label' }, '청소한 칸'), h('div', { class: 'big' }, `${d.expected} · ${d.actual}`), d.note ? h('div', { class: 'small' }, d.note) : null));
       } else if (d.kind === 'sequence') {
         box.append(h('div', {}, h('span', { class: 'label' }, '기대한 순서'), h('div', { class: 'small' }, d.expected)), h('div', {}, h('span', { class: 'label' }, '실제 순서'), h('div', { class: 'small' }, d.actual)));
       } else if (d.kind === 'code' && !d.ok) {
@@ -434,7 +436,7 @@ export function renderMission(main, { lang, id, mode = 'main' }) {
         h('p', { class: 'why' }, richText(why)),
       );
       putReward(st);
-      const challenge = rm.type === 'final' && mode === 'main' ? challengeOfUnit(rm.unit) : null;
+      const challenge = rm.type === 'final' && mode === 'main' ? challengeOfUnit(rm.unit, lang) : null;
       if (challenge && !L.completed[challenge.id]) put(h('div', { class: 'notice' }, icon('star'), h('span', {}, '도전 미션 열림: ', h('a', { href: missionHref(lang, challenge.id, 'main'), id: 'challenge-link' }, challenge.title), '. 선택 과제라 건너뛰어도 진도는 그대로예요.')));
       if (st.rec && st.rec.levelUp) put(h('div', { class: 'notice' }, icon('upgrade'), h('span', {}, '힌트 없이 연달아 통과했어요. 다음 과제부터는 직접 쓰는 부분이 늘어나요.')));
       if (st.rec && st.rec.queued) put(h('div', { class: 'notice' }, icon(st.rec.queued.reason === 'review' ? 'reset' : 'upgrade'), h('span', {}, st.rec.queued.reason === 'review' ? '통과로 기록했어요. 다음은 지도나 입력이 다른 짧은 복습이에요.' : '가장 높은 단계예요. 다음은 새 입력으로 하는 응용 과제예요.')));

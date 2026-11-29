@@ -126,7 +126,7 @@ try {
     await page.context().close();
   }
 
-  // 3. 모든 언어에서 8개 단원의 미션을 열 수 있다 (목록·함수 단원의 작성/AI 고치기 포함)
+  // 3. 모든 언어에서 모든 단원의 미션을 열 수 있다 (목록·함수 단원의 작성/AI 고치기 포함)
   {
     const page = await freshPage();
     await page.goto(BASE);
@@ -136,11 +136,12 @@ try {
       localStorage.setItem('robot-explorers:v1', JSON.stringify(s));
     });
     await page.reload();
-    const { MISSIONS } = await import('../public/js/content/index.js');
+    const { MISSIONS, isForLang } = await import('../public/js/content/index.js');
     let opened = 0;
     let bad = [];
     for (const lang of Object.keys(CALL)) {
       for (const m of MISSIONS) {
+        if (!isForLang(m, lang)) continue;
         await page.goto(`${BASE}/#/mission/${lang}/${m.id}/main`);
         await page.waitForSelector('textarea', { timeout: 5000 });
         const v = await page.inputValue('textarea');
@@ -148,7 +149,7 @@ try {
         if (v.trim() && goal.trim()) opened++; else bad.push(`${lang}/${m.id}`);
       }
     }
-    check(`4개 언어 × ${MISSIONS.length}개 미션 열기`, bad.length === 0 && page.errors.length === 0, `${opened}개 열림 ${bad.join(',')} ${page.errors.join('|')}`);
+    check(`4개 언어 × 언어별 미션 열기 (${opened}개)`, bad.length === 0 && page.errors.length === 0, `${opened}개 열림 ${bad.join(',')} ${page.errors.join('|')}`);
     const units56 = MISSIONS.filter((m) => m.unit === 5 || m.unit === 6);
     check('목록·함수 단원에 직접 작성과 AI 고치기 문제가 각각 있음', [5, 6].every((u) => units56.some((m) => m.unit === u && m.type === 'write') && units56.some((m) => m.unit === u && m.type === 'fix')));
 
@@ -346,7 +347,7 @@ try {
     check('경험자는 일반 미션에서 "처음부터 설계하기" 단계까지 받음', meta2.includes('처음부터 설계') && starter2.includes('처음부터 설계하기'), starter2.trim());
     await page.goto(`${BASE}/#/map/python`);
     const lockedChallenge = await page.locator('.mnode.challenge.locked').count();
-    check('도전 미션은 종합 탐험 전에는 잠겨 있고 진도를 막지 않음', lockedChallenge === 8 && (await page.textContent('#unit-1')).includes('통신 켜기'));
+    check('도전 미션은 종합 탐험 전에는 잠겨 있고 진도를 막지 않음', lockedChallenge === 12 && (await page.textContent('#unit-1')).includes('통신 켜기'));
     // 1단원 종합 탐험을 통과하면 도전 미션이 열린다
     for (const [id, code] of [['u1m2', 'print("SOS")'], ['u1m3', 'print("출발")\nrobot.move()\nrobot.move()\nprint("도착")'], ['u1m4', 'print("구조 요청")\nprint("위치 0번 칸")'], ['u1m5', 'print("SOS")\nprint("탐사 로봇 7호 응답 바람")']]) {
       await page.goto(`${BASE}/#/mission/python/${id}/main`);
@@ -384,7 +385,7 @@ try {
     check('이미 끝낸 미션을 다시 풀면 XP를 또 주지 않음', again.includes('[PASS]') && !again.includes('XP'), again.slice(0, 120));
     await page.goto(`${BASE}/#/computer`);
     const comp = await page.textContent('main');
-    check('내 컴퓨터: XP·사양·성취 반영', comp.includes('XP 15') && comp.includes('64KB') && comp.includes('성취 1/13') && (await page.locator('.rig-svg').count()) === 1);
+    check('내 컴퓨터: XP·사양·성취 반영', comp.includes('XP 15') && comp.includes('64KB') && comp.includes('성취 1/18') && (await page.locator('.rig-svg').count()) === 1);
     // 끝나지 않는 반복에 걸렸다가 고쳐서 통과 → "탈출 성공"
     // 저장 대기 중인 화면이 없을 때(빈 페이지 → 처음 화면) 설정을 바꾼다
     await page.goto('about:blank');

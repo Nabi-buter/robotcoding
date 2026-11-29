@@ -1,6 +1,6 @@
 // 내 컴퓨터: 과제를 마칠 때마다 경험치(XP)가 쌓이고, 정해진 순서대로 부품이 한 단계씩 업그레이드된다.
 // XP는 저장된 학습 기록(완료한 미션, 복습·응용 과제)에서 매번 다시 계산한다 → 중복 지급이 없고 예전 기록도 인정된다.
-import { MISSIONS, MISSION_BY_ID, UNITS, finalOfUnit } from '../content/index.js';
+import { MISSION_BY_ID, UNITS, finalOfUnit, missionsFor } from '../content/index.js';
 import { LANG_ORDER } from '../core/languages.js';
 import { load, save } from './storage.js';
 
@@ -63,25 +63,38 @@ export function upgradesBetween(xpBefore, xpAfter) {
 }
 
 // ---- 성취 ----
-const core = MISSIONS.filter((m) => m.type !== 'challenge');
-const fixes = MISSIONS.filter((m) => m.type === 'fix');
-const challenges = MISSIONS.filter((m) => m.type === 'challenge');
-const finals = MISSIONS.filter((m) => m.type === 'final');
+// 언어마다 미션 목록이 조금 다르므로(13단원) 언어별로 계산한다.
+const byLang = Object.fromEntries(LANG_ORDER.map((l) => {
+  const mine = missionsFor(l);
+  return [l, {
+    core: mine.filter((m) => m.type !== 'challenge'),
+    fixes: mine.filter((m) => m.type === 'fix'),
+    challenges: mine.filter((m) => m.type === 'challenge'),
+    finals: mine.filter((m) => m.type === 'final'),
+  }];
+}));
 const langsOf = (s) => LANG_ORDER.map((l) => [l, s.langs[l]]).filter(([, L]) => L && L.completed);
+const anyLang = (s, f) => langsOf(s).some(([l, L]) => f(L, byLang[l], l));
+const unitFinal = (n) => (s) => anyLang(s, (L, _, l) => L.completed[finalOfUnit(n, l).id]);
 
 export const ACHIEVEMENTS = [
-  { id: 'first-signal', name: '첫 신호', desc: '어느 언어로든 첫 통신 미션 완료', test: (s) => langsOf(s).some(([, L]) => L.completed.u1m1) },
-  { id: 'bug-hunter', name: '버그 헌터', desc: 'AI 코드 고치기 미션 하나 완료', test: (s) => langsOf(s).some(([, L]) => fixes.some((m) => L.completed[m.id])) },
-  { id: 'loop-master', name: '반복 장인', desc: '4단원 종합 탐험 완료', test: (s) => langsOf(s).some(([, L]) => L.completed[finalOfUnit(4).id]) },
-  { id: 'no-hint-unit', name: '노 힌트 런', desc: '한 단원의 미션을 모두 힌트 없이 완료', test: (s) => langsOf(s).some(([, L]) => UNITS.some((u) => core.filter((m) => m.unit === u.id).every((m) => L.completed[m.id] && L.completed[m.id].hintsUsed === 0))) },
-  { id: 'escape', name: '탈출 성공', desc: '끝나지 않는 반복에 걸린 뒤 고쳐서 통과', test: (s) => langsOf(s).some(([, L]) => recovered(L.history || [], (e) => e.errorKind === 'timeout' || e.errorKind === 'CommandLimit' || e.errorKind === 'output')) },
-  { id: 'persistent', name: '끈기', desc: '세 번 넘게 실패한 과제를 결국 통과', test: (s) => langsOf(s).some(([, L]) => persisted(L.history || [], 3)) },
-  { id: 'architect', name: '설계자', desc: '"처음부터 설계하기" 단계로 미션 완료', test: (s) => langsOf(s).some(([, L]) => Object.values(L.completed).some((r) => r.level === 4)) },
-  { id: 'challenger', name: '도전자', desc: '도전 미션 하나 완료', test: (s) => langsOf(s).some(([, L]) => challenges.some((m) => L.completed[m.id])) },
+  { id: 'first-signal', name: '첫 신호', desc: '어느 언어로든 첫 통신 미션 완료', test: (s) => anyLang(s, (L) => L.completed.u1m1) },
+  { id: 'bug-hunter', name: '버그 헌터', desc: 'AI 코드 고치기 미션 하나 완료', test: (s) => anyLang(s, (L, g) => g.fixes.some((m) => L.completed[m.id])) },
+  { id: 'loop-master', name: '반복 장인', desc: '4단원 종합 탐험 완료', test: unitFinal(4) },
+  { id: 'no-hint-unit', name: '노 힌트 런', desc: '한 단원의 미션을 모두 힌트 없이 완료', test: (s) => anyLang(s, (L, g) => UNITS.some((u) => { const ms = g.core.filter((m) => m.unit === u.id); return ms.length > 0 && ms.every((m) => L.completed[m.id] && L.completed[m.id].hintsUsed === 0); })) },
+  { id: 'escape', name: '탈출 성공', desc: '끝나지 않는 반복에 걸린 뒤 고쳐서 통과', test: (s) => anyLang(s, (L) => recovered(L.history || [], (e) => e.errorKind === 'timeout' || e.errorKind === 'CommandLimit' || e.errorKind === 'output')) },
+  { id: 'persistent', name: '끈기', desc: '세 번 넘게 실패한 과제를 결국 통과', test: (s) => anyLang(s, (L) => persisted(L.history || [], 3)) },
+  { id: 'architect', name: '설계자', desc: '"처음부터 설계하기" 단계로 미션 완료', test: (s) => anyLang(s, (L) => Object.values(L.completed).some((r) => r.level === 4)) },
+  { id: 'challenger', name: '도전자', desc: '도전 미션 하나 완료', test: (s) => anyLang(s, (L, g) => g.challenges.some((m) => L.completed[m.id])) },
   { id: 'polyglot', name: '이중 언어', desc: '두 언어로 첫 통신 미션 완료', test: (s) => langsOf(s).filter(([, L]) => L.completed.u1m1).length >= 2 },
-  { id: 'debugger', name: '디버거', desc: '한 언어에서 AI 코드 고치기 8개 모두 완료', test: (s) => langsOf(s).some(([, L]) => fixes.every((m) => L.completed[m.id])) },
-  { id: 'finisher', name: '완주', desc: '한 언어로 8개 단원 종합 탐험 모두 완료', test: (s) => langsOf(s).some(([, L]) => finals.every((m) => L.completed[m.id])) },
-  { id: 'challenge-master', name: '도전 마스터', desc: '한 언어로 도전 미션 8개 모두 완료', test: (s) => langsOf(s).some(([, L]) => challenges.every((m) => L.completed[m.id])) },
+  { id: 'string-hacker', name: '신호 해커', desc: '9단원 문자열 탐사 종합 탐험 완료', test: unitFinal(9) },
+  { id: 'cartographer', name: '지도 제작자', desc: '10단원 격자 지도 종합 탐험 완료', test: unitFinal(10) },
+  { id: 'sorter', name: '정리의 달인', desc: '11단원 찾기와 정렬 종합 탐험 완료', test: unitFinal(11) },
+  { id: 'designer', name: '자료형 설계자', desc: '12단원 나만의 자료형 종합 탐험 완료', test: unitFinal(12) },
+  { id: 'native', name: '현지인', desc: '13단원 "그 언어답게" 종합 탐험 완료', test: unitFinal(13) },
+  { id: 'debugger', name: '디버거', desc: '한 언어에서 AI 코드 고치기를 모두 완료', test: (s) => anyLang(s, (L, g) => g.fixes.every((m) => L.completed[m.id])) },
+  { id: 'finisher', name: '완주', desc: '한 언어로 모든 단원의 종합 탐험 완료', test: (s) => anyLang(s, (L, g) => g.finals.every((m) => L.completed[m.id])) },
+  { id: 'challenge-master', name: '도전 마스터', desc: '한 언어로 도전 미션 모두 완료', test: (s) => anyLang(s, (L, g) => g.challenges.every((m) => L.completed[m.id])) },
   { id: 'four-langs', name: '4개 국어', desc: '네 언어 모두로 첫 통신 미션 완료', test: (s) => langsOf(s).filter(([, L]) => L.completed.u1m1).length === 4 },
 ];
 
