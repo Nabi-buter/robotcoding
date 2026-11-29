@@ -182,7 +182,8 @@ const LANG = {
   },
   java: {
     file: 'Main.java',
-    compile: (dir) => ({ cmd: tools.javac, args: ['-J-Xmx256m', '-J-XX:+UseSerialGC', '-J-XX:TieredStopAtLevel=1', '-encoding', 'UTF-8', '-nowarn', '-Xlint:none', '-cp', tools.javaLib, '-d', dir, path.join(dir, 'Main.java')], env: {} }),
+    // 주소 공간 상한(compileMemKb) 안에서 여유 있게 돌도록 JVM 예약 영역을 줄인다 (기본값이면 2GB 근처까지 예약해 CI에서 메모리 부족이 났다)
+    compile: (dir) => ({ cmd: tools.javac, args: ['-J-Xmx256m', '-J-XX:+UseSerialGC', '-J-XX:TieredStopAtLevel=1', '-J-XX:CompressedClassSpaceSize=64m', '-J-XX:ReservedCodeCacheSize=48m', '-J-XX:MaxMetaspaceSize=160m', '-encoding', 'UTF-8', '-nowarn', '-Xlint:none', '-cp', tools.javaLib, '-d', dir, path.join(dir, 'Main.java')], env: { MALLOC_ARENA_MAX: '2' } }),
     run: (dir) => ({ cmd: tools.java, args: ['-Xmx128m', '-Xss8m', '-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1', '-XX:ReservedCodeCacheSize=32m', '-XX:CompressedClassSpaceSize=64m', '-XX:MaxMetaspaceSize=96m', '-Xshare:auto', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8', '-cp', `${tools.javaLib}:${dir}`, 'Main'], env: {} }),
   },
 };
